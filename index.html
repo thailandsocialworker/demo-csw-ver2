@@ -1248,7 +1248,7 @@ function diffDays(from, to) {
 //
 // กติกาที่ยืนยันแล้ว:
 // - ฐานข้อมูลชนะกฎเมื่อค่าขัดกัน กฎใช้เฉพาะส่วนที่ฐานข้อมูลไม่ได้ระบุ (อัตราต่อชั่วโมง)
-// - คะแนนเต็มในฐานข้อมูลคือเพดานสำหรับทุกผู้เข้าร่วม คิดตามชั่วโมงที่เข้าร่วมจริง
+// - คะแนนเต็มในฐานข้อมูลคือคะแนนที่ได้สำหรับทุกผู้เข้าร่วม ไม่คิดตามชั่วโมงที่เข้าร่วมจริง
 // - ผู้ตรวจลดคะแนนได้เฉพาะเมื่อมีเหตุผล และพิมพ์เกินเพดานไม่ได้
 exports.APPROVED_DB_VERSION = void 0;
 exports.normText = normText;
@@ -2684,12 +2684,12 @@ function dbRowFromPick() {
   const v = el ? el.value : '';
   return v ? (approvedDbRows().find(r => dbLabel(r) === v) || null) : null;
 }
-/** พรีวิวสำหรับเส้นทางฐานข้อมูล: แสดงเพดานจากฐานข้อมูล (คะแนนจริงคำนวณจากชั่วโมงเมื่อส่ง) */
+/** พรีวิวสำหรับเส้นทางฐานข้อมูล: แสดงคะแนนเต็มของแถวในฐานข้อมูล (ไม่คิดตามชั่วโมงที่เข้าร่วม) */
 function previewDb(f) {
   const row = dbRowFromPick();
   const pts = row ? (row.cat2 > 0 && !(row.cat1 > 0) ? row.cat2 : row.cat1) : 0;
   document.getElementById('pvPts').textContent = pts;
-  document.getElementById('pvExp').textContent = 'เพดานตามฐานข้อมูล · คำนวณตามชั่วโมงที่เข้าร่วมเมื่อส่ง';
+  document.getElementById('pvExp').textContent = 'คะแนนเต็มตามฐานข้อมูล · ไม่คิดตามชั่วโมงที่เข้าร่วม';
   document.getElementById('pvMsg').innerHTML = '';
   document.getElementById('pvNotes').textContent = '';
 }
