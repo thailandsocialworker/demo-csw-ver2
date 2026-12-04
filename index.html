@@ -224,6 +224,7 @@ body.mobile table{font-size:12.5px}
 .ศตน2-t { width:100%; border-collapse:collapse; margin-top:6px; font-size:13px; }
 .ศตน2-t th, .ศตน2-t td { border:1px solid #444; padding:5px 7px; vertical-align:top; color:#000; }
 .ศตน2-t tr.grp td { background:#f1f1f1; font-weight:700; }
+.ศตน2-nogrid th, .ศตน2-nogrid td { border:none; padding:4px 7px; }
 .ศตน2 .sign { display:flex; justify-content:space-between; gap:24px; margin-top:28px; font-size:13px; }
 .ศตน2-preview { max-height:60vh; overflow:auto; border:1px solid var(--line, #ddd); border-radius:8px; }
 #printArea { display:none; }
@@ -1133,13 +1134,14 @@ function evaluate(claims, license, today = new Date()) {
     else {
         conditions.push({ key: 'cat1', ok: a.cat1 >= catalog_1.REQUIREMENTS.cat1, label: `หมวด 1 ครบ ${catalog_1.REQUIREMENTS.cat1} หน่วย`, detail: shortfall(a.cat1, catalog_1.REQUIREMENTS.cat1) }, { key: 'cat2', ok: a.cat2 >= catalog_1.REQUIREMENTS.cat2, label: `หมวด 2 ครบ ${catalog_1.REQUIREMENTS.cat2} หน่วย`, detail: shortfall(a.cat2, catalog_1.REQUIREMENTS.cat2) }, { key: 'types', ok: a.types.length >= catalog_1.REQUIREMENTS.minActivityTypes, label: `กิจกรรมอย่างน้อย ${catalog_1.REQUIREMENTS.minActivityTypes} ประเภท`, detail: a.types.length ? `ประเภท ${a.types.join(', ')}` : 'ยังไม่มี' });
     }
+    const membershipActive = !license.membershipExpiresAt || today <= endOfDay(license.membershipExpiresAt);
     const meetsCredits = conditions.filter((c) => c.key !== 'window').every((c) => c.ok);
     return {
-        license, daysToExpiry, inApplyWindow,
+        license, daysToExpiry, inApplyWindow, membershipActive,
         approved: a, projected: projectedRun.totals,
         items, counted: approvedRun.counted, outOfPeriod,
         waiver: { met: !!waiverClaim, itemCode: waiverClaim === null || waiverClaim === void 0 ? void 0 : waiverClaim.itemCode },
-        conditions, meetsCredits, canApply: inApplyWindow && meetsCredits,
+        conditions, meetsCredits, canApply: inApplyWindow && meetsCredits && membershipActive,
     };
 }
 function aggregate(claims, pointsOf) {
@@ -1570,14 +1572,14 @@ const assessChip = (s) => `<span class="st ${ASSESS_TONE[s]}">${ASSESS_LABEL[s]}
 /* ---------------- ข้อมูลตัวอย่าง ---------------- */
 function seed() {
   const members = [
-    { id: 'M1', memberNo: '1001', name: 'พิมพ์ชนก ศรีวงศ์ใหญ่', citizenId: '3101700000001', licenseNo: '1287', issued: D(2022,3,15), expires: D(2027,3,14), email: 'pimchanok.demo@example.com', orgName: 'กลุ่มงานสังคมสงเคราะห์ โรงพยาบาลศูนย์ขอนแก่น', phone: '081-234-5678' },
-    { id: 'M2', memberNo: '1002', name: 'ผศ.ดร.ธนพล วงศ์สวัสดิ์', citizenId: '3101700000002', licenseNo: '1848', issued: D(2023,1,10), expires: D(2026,10,31), email: 'thanapol.demo@example.com', orgName: '', phone: '' },
-    { id: 'M3', memberNo: '1003', name: 'กาญจนา มีสุข', citizenId: '3101700000003', licenseNo: '0877', issued: D(2024,6,1), expires: D(2029,5,31), email: 'kanjana.demo@example.com', orgName: '', phone: '' },
-    { id: 'M4', memberNo: '1004', name: 'วีระ ทองดี', citizenId: '3101700000004', licenseNo: '0120', issued: D(2019,5,1), expires: D(2024,4,30), email: 'veera.demo@example.com', orgName: '', phone: '' },
-    { id: 'M5', memberNo: '1005', name: 'สมศรี ใจดี', citizenId: '3101700000005', licenseNo: '2210', issued: D(2023,8,1), expires: D(2028,7,31), email: 'somsri.demo@example.com', orgName: '', phone: '' },
-    { id: 'M6', memberNo: '1006', name: 'สุดา ใจงาม', citizenId: '3101700000006', licenseNo: '3010', issued: D(2021,12,1), expires: D(2026,12,20), email: 'suda.demo@example.com', orgName: 'ศูนย์พัฒนาครอบครัว', phone: '081-000-0006' },
-    { id: 'M7', memberNo: '1007', name: 'ชัยวัฒน์ ทองแท้', citizenId: '3101700000007', licenseNo: '3011', issued: D(2021,10,1), expires: D(2026,11,15), email: 'chaiwat.demo@example.com', orgName: 'สถานสงเคราะห์เด็ก', phone: '081-000-0007' },
-    { id: 'M8', memberNo: '1008', name: 'มาลี สุขสันต์', citizenId: '3101700000008', licenseNo: '3012', issued: D(2023,6,1), expires: D(2028,5,31), email: 'malee.demo@example.com', orgName: 'กรมกิจการเด็กและเยาวชน', phone: '081-000-0008' },
+    { id: 'M1', memberNo: '1001', name: 'พิมพ์ชนก ศรีวงศ์ใหญ่', citizenId: '3101700000001', licenseNo: '1287', issued: D(2022,3,15), cardIssued: D(2021,3,15), expires: D(2027,3,14), memberExpires: D(2029,3,14), email: 'pimchanok.demo@example.com', orgName: 'กลุ่มงานสังคมสงเคราะห์ โรงพยาบาลศูนย์ขอนแก่น', phone: '081-234-5678' },
+    { id: 'M2', memberNo: '1002', name: 'ผศ.ดร.ธนพล วงศ์สวัสดิ์', citizenId: '3101700000002', licenseNo: '1848', issued: D(2023,1,10), cardIssued: D(2022,1,10), expires: D(2026,10,31), memberExpires: D(2028,10,31), email: 'thanapol.demo@example.com', orgName: '', phone: '' },
+    { id: 'M3', memberNo: '1003', name: 'กาญจนา มีสุข', citizenId: '3101700000003', licenseNo: '0877', issued: D(2024,6,1), cardIssued: D(2023,6,1), expires: D(2029,5,31), memberExpires: D(2031,5,31), email: 'kanjana.demo@example.com', orgName: '', phone: '' },
+    { id: 'M4', memberNo: '1004', name: 'วีระ ทองดี', citizenId: '3101700000004', licenseNo: '0120', issued: D(2019,5,1), cardIssued: D(2018,5,1), expires: D(2024,4,30), memberExpires: D(2027,4,30), email: 'veera.demo@example.com', orgName: '', phone: '' },
+    { id: 'M5', memberNo: '1005', name: 'สมศรี ใจดี', citizenId: '3101700000005', licenseNo: '2210', issued: D(2023,8,1), cardIssued: D(2022,8,1), expires: D(2028,7,31), memberExpires: D(2030,7,31), email: 'somsri.demo@example.com', orgName: '', phone: '' },
+    { id: 'M6', memberNo: '1006', name: 'สุดา ใจงาม', citizenId: '3101700000006', licenseNo: '3010', issued: D(2021,12,1), cardIssued: D(2020,12,1), expires: D(2026,12,20), memberExpires: D(2026,11,30), email: 'suda.demo@example.com', orgName: 'ศูนย์พัฒนาครอบครัว', phone: '081-000-0006' },
+    { id: 'M7', memberNo: '1007', name: 'ชัยวัฒน์ ทองแท้', citizenId: '3101700000007', licenseNo: '3011', issued: D(2021,10,1), cardIssued: D(2020,10,1), expires: D(2026,11,15), memberExpires: D(2028,11,15), email: 'chaiwat.demo@example.com', orgName: 'สถานสงเคราะห์เด็ก', phone: '081-000-0007' },
+    { id: 'M8', memberNo: '1008', name: 'มาลี สุขสันต์', citizenId: '3101700000008', licenseNo: '3012', issued: D(2023,6,1), cardIssued: D(2022,6,1), expires: D(2028,5,31), memberExpires: D(2030,5,31), email: 'malee.demo@example.com', orgName: 'กรมกิจการเด็กและเยาวชน', phone: '081-000-0008' },
   ];
   const orgs = [
     { id: 'O0', name: 'สภาวิชาชีพสังคมสงเคราะห์', kind: 'COUNCIL' },
@@ -1635,6 +1637,7 @@ function seed() {
   const announcements = [
     { id: 'N3', title: 'เพิ่มเส้นทางการยื่นจากรายการที่สภาฯ รับรองแล้ว', body: 'เลือกรายการจากฐานข้อมูลได้ทันที คะแนนแสดงตามที่สภาฯ กำหนด หากยังไม่มีประเภทให้เลือกเองแล้วผู้ตรวจจะพิจารณาหลักฐาน', date: D(2026,12,1) },
     { id: 'N1', title: 'เปิดรับเอกสารขอประเมินหน่วยคะแนนรอบปลายปี 2569', body: 'ปุ่มขอประเมินเปิดเมื่อใบอนุญาตเหลือไม่เกิน 180 วัน', at: D(2026,11,1), pinned: true },
+    { id: 'N4', title: 'บัตรสมาชิกและการนับชั่วโมง', body: 'บัตรสมาชิกหมดอายุจะยื่น ศตน.2 ไม่ได้ ให้ต่ออายุที่ระบบสมาชิกของสภาฯ ก่อน · นับเฉพาะชั่วโมงการเรียนรู้ ไม่นับพิธีเปิดที่ไม่มีการบรรยายหรือเสวนา ช่วงเบรค พักเที่ยง และกิจกรรมนันทนาการ', at: D(2026,12,1), pinned: false },
     { id: 'N2', title: 'ปรับปรุงการแจ้งเตือนทางอีเมลและสถานะการพิจารณา', body: 'สมาชิกจะได้รับอีเมลทุกขั้นตอนสำคัญ และสถานะจะแสดงชัดเจนในหน้ารายการกิจกรรม', at: D(2026,11,10), pinned: false },
   ];
   const pub = [
@@ -1727,7 +1730,7 @@ const orgById = (id) => S.orgs.find(o => o.id === id);
 const memberByLicense = (no) => S.members.find(m => m.licenseNo === no.trim());
 const reviewers = () => S.users.filter(u => (u.role === 'REVIEWER' || u.role === 'ADMIN') && u.active);
 const memberClaims = (mid) => S.claims.filter(c => c.memberId === mid);
-const license = (mid) => { const m = member(mid); return { issuedAt: m.issued, expiresAt: m.expires }; };
+const license = (mid) => { const m = member(mid); return { issuedAt: m.issued, expiresAt: m.expires, membershipExpiresAt: m.memberExpires }; };
 const ITEM = (code) => RULES.CATALOG.find(i => i.code === code);
 const itemFull = (code) => ITEM(code) ? `${code} · ${ITEM(code).name}` : (code || '-');
 const VARIANTS = (code) => ITEM(code).variants;
@@ -1780,14 +1783,10 @@ function intakeStatus(mid) {
   return { ev, room, types: p.types, waived, closed: waived || (room.CAT1 <= 0 && room.CAT2 <= 0 && p.types.length >= minTypes) };
 }
 /** คืนข้อความเหตุผลที่รับกิจกรรมนี้ไม่ได้ หรือ null ถ้ารับได้ */
-function intakeBlock(mid, code, cat) {
-  const st = intakeStatus(mid);
-  if (st.closed) return 'ครบเกณฑ์ปิดการรับกิจกรรมแล้ว (หมวด 1 ครบ 50 หน่วย และหมวด 2 ครบ 20 หน่วย ครบ 2 ประเภทขึ้นไป)';
-  if (st.room[cat] > 0) return null;
-  // หมวดนี้ครบแล้ว ยังรับกิจกรรมที่เพิ่มประเภทใหม่ได้ จนกว่าจะครบ 2 ประเภท
-  if (st.types.length < RULES.REQUIREMENTS.minActivityTypes && !st.types.includes(ITEM(code).type)) return null;
-  const base = `หมวดนี้ครบเกณฑ์ปิดการรับแล้ว (${INTAKE_CLOSE[cat]} หน่วย)`;
-  return st.types.length < RULES.REQUIREMENTS.minActivityTypes ? base + ' รับได้เฉพาะกิจกรรมประเภทใหม่จนครบ 2 ประเภท' : base;
+function intakeBlock(mid) {
+  // ปิดการรับทั้งระบบเฉพาะเมื่อครบ 50/20 และมีอย่างน้อย 2 ประเภทแล้วเท่านั้น
+  if (intakeStatus(mid).closed) return 'ครบเกณฑ์ปิดการรับกิจกรรมแล้ว (หมวด 1 ครบ 50 หน่วย และหมวด 2 ครบ 20 หน่วย ครบ 2 ประเภทขึ้นไป)';
+  return null;
 }
 
 /* ---------- ซิงก์ข้อมูลลงชีต (Apps Script) ทุกครั้งที่มีการบันทึก ---------- */
@@ -1891,6 +1890,7 @@ function memberReply(claimId, text) {
 }
 function memberSubmitAssess(mid) {
   const ev = evalMember(mid);
+  if (!ev.membershipActive) return { ok: false, msg: 'บัตรสมาชิกหมดอายุ กรุณาต่ออายุที่ระบบสมาชิกของสภาฯ ก่อนยื่น ศตน.2' };
   if (!ev.canApply) return { ok: false, msg: 'ยังไม่อยู่ในช่วงที่ขอประเมินได้' };
   const a = S.assess[mid];
   memberClaims(mid).filter(c => PENDING.includes(c.status)).forEach(c => {
@@ -1996,14 +1996,21 @@ function maybePromoteType(c) {
   S.dbTypes = { ...(S.dbTypes || {}), [c.dbKey]: c.itemCode };
   c.events.push({ at: new Date(S.today), t: `บันทึกประเภท ${c.itemCode} เข้าฐานข้อมูล (อนุมัติซ้ำ ${sameType.length} ครั้ง)` });
 }
+/** แถวในฐานข้อมูลที่ตรงกับรายการ: เส้นทาง DB คือแถวที่เลือก เส้นทางกฎคือแถวที่คีย์ (ปี หน่วยงาน ชื่อ วันที่) ตรงกัน */
+const dbRowForClaim = (c) => c.route === 'DB' ? (approvedDbRows().find(r => r.key === c.dbKey) || null)
+  : (c.org ? (approvedDbRows().find(r => r.key === claimDbKey(c)) || null) : null);
+/** เหตุผลที่บันทึกอัตโนมัติเมื่อผู้ตรวจลดคะแนนรายการที่ตรงกับฐานข้อมูล */
+const DB_REDUCE_REASON = 'ปรับคะแนนตามคู่มือการศึกษาต่อเนื่อง (ฉบับปรับปรุงครั้งที่ 2 พ.ศ. 2567)';
 /** ผู้ตรวจอนุมัติ: เส้นทาง DB ใช้คะแนนจากฐานข้อมูลเสมอ เส้นทางกฎลดได้เท่านั้นและต้องมีเหตุผล */
 function reviewerApprove(id, points, byId, reason) {
   const c = S.claims.find(x => x.id === id);
   let pts = c.requested;
   if (c.route !== 'DB') {
-    const adj = RULES.adjustPoints(c.requested, points == null ? c.requested : points, reason == null ? null : reason);
+    const row = dbRowForClaim(c);
+    const reasonUsed = row && (reason == null || reason.trim() === '') ? DB_REDUCE_REASON : reason;
+    const adj = RULES.adjustPoints(c.requested, points == null ? c.requested : points, reasonUsed == null ? null : reasonUsed);
     if (adj.error) return { error: adj.error };
-    if (adj.pts !== c.requested) c.events.push({ at: new Date(S.today), t: `ปรับคะแนน ${c.requested} → ${adj.pts} · ${reason} · ${userById(byId)?.name || ''}` });
+    if (adj.pts !== c.requested) c.events.push({ at: new Date(S.today), t: `ปรับคะแนน ${c.requested} → ${adj.pts} · ${reasonUsed} · ${userById(byId)?.name || ''}` });
     pts = adj.pts;
   }
   c.status = 'APPROVED'; c.approved = pts; c.unreadMember = true; c.deadline = null;
@@ -2289,7 +2296,7 @@ const attach = (files) => !files || !files.length ? '<div class="muted small">�
     ? `<div class="thumb"><img src="${f.url}" alt=""><div>${esc(f.name)}</div></div>`
     : `<div class="thumb"><iframe src="${f.url}#view=FitH" title="${esc(f.name)}"></iframe><div>${esc(f.name)}</div></div>`).join('')}</div>`;
 const chatHtml = (comments, mine) => !comments.length ? '<div class="muted small">ยังไม่มีความเห็น</div>' :
-  `<div class="chat">${comments.map(m => `<div class="bub ${m.by === mine ? 'me' : ''}"><small>${m.by === 'member' ? 'สมาชิก' : m.by === 'system' ? 'ระบบ' : (mine === 'member' ? 'สภาวิชาชีพสังคมสงเคราะห์' : (userById(m.userId)?.name || 'ผู้ตรวจ'))} · ${fmtT(m.at)}</small>${esc(m.text)}</div>`).join('')}</div>`;
+  `<div class="chat">${comments.map(m => `<div class="bub ${m.by === mine ? 'me' : ''}"><small>${m.by === 'member' ? 'สมาชิก' : m.by === 'system' ? 'ระบบ' : m.by === 'org' && mine === 'org' ? 'หน่วยงาน' : (mine === 'member' || mine === 'org') ? 'สภาวิชาชีพฯ' : (userById(m.userId)?.name || 'ผู้ตรวจ')} · ${fmtT(m.at)}</small>${esc(m.text)}</div>`).join('')}</div>`;
 const timeline = (events, staff) => `<div class="tl">${(events || []).map(e => `<div><b>${esc(e.t)}</b><small>${fmtT(e.at)}${staff && e.by ? ' · โดย ' + esc(userById(e.by)?.name || '-') : ''}</small></div>`).join('') || '<span class="muted small">ยังไม่มีประวัติ</span>'}</div>`;
 const tabsHtml = (list, cur, key) => `<div class="tabs">${list.map(([k, l, n]) => `<button class="${cur === k ? 'on' : ''}" data-tab="${key}:${k}">${l}${n !== undefined ? ` (${n})` : ''}</button>`).join('')}</div>`;
 const empty = (t) => `<div class="card muted">${t}</div>`;
@@ -2474,7 +2481,7 @@ VIEWS.mDash = () => {
   const ceil = ev.items.filter(i => i.cap !== undefined);
   return `
   <div class="dash-head"><div><span class="muted small">สวัสดี</span><h1>คุณ${esc(m.name.split(' ')[0])}</h1></div>
-    <div class="cert"><span>ใบอนุญาตเลขที่ <b class="code">${esc(m.licenseNo)}</b></span><span>${fmt(m.issued)} – ${fmt(m.expires)}</span><span class="due">หมดอายุในอีก ${dl} วัน</span>${ev.inApplyWindow ? '<span class="st ok">เปิดขอประเมินแล้ว</span>' : '<span class="st gray">ยังไม่เปิดขอประเมิน</span>'}</div></div>
+    <div class="cert"><span>สมาชิกเลขที่ <b class="code">${esc(m.memberNo || '-')}</b> · ออกบัตร ${m.cardIssued ? fmt(m.cardIssued) : '-'} · หมดอายุบัตร ${m.memberExpires ? fmt(m.memberExpires) : '-'}</span><span>ใบอนุญาตเลขที่ <b class="code">${esc(m.licenseNo)}</b></span><span>${fmt(m.issued)} – ${fmt(m.expires)}</span><span class="due">หมดอายุในอีก ${dl} วัน</span>${ev.inApplyWindow ? '<span class="st ok">เปิดขอประเมินแล้ว</span>' : '<span class="st gray">ยังไม่เปิดขอประเมิน</span>'}</div></div>
   <div class="card"><div class="muted small" style="margin-bottom:14px">ขั้นตอนการต่ออายุใบอนุญาต</div>
     <div class="stepper">${steps.map((st, i) => `<div class="sp ${st.state}"><span class="sline"></span><span class="sn">${st.state === 'done' ? '✓' : i + 1}</span><b>${esc(st.label)}</b><small>${esc(st.hint)}</small></div>`).join('')}</div></div>
   ${banner ? `<div style="margin-top:14px">${banner}</div>` : ''}
@@ -2583,7 +2590,7 @@ VIEWS.mAdd = () => {
         <div class="field"><label>ถึงวันที่</label><input type="date" name="dateTo" id="fDateTo" required></div>
       </div>
       <div class="two">
-        <div class="field"><label id="fUnit">จำนวน</label><input type="number" min="0" step="0.5" name="amount" id="fAmount" value="1" required></div>
+        <div class="field"><label id="fUnit">จำนวน</label><input type="number" min="0" step="0.5" name="amount" id="fAmount" value="1" required><span class="hint" id="fHrHint"></span></div>
         <div class="field"><label>หน่วยคะแนนที่ขอ <span class="muted">(ว่าง = ระบบคำนวณให้ · แก้ได้ไม่เกินที่คำนวณ)</span></label><input type="number" min="0" step="0.5" name="points" id="fPoints" placeholder="อัตโนมัติ"></div>
       </div>
       <div class="field"><label>หมวดคะแนน</label><select name="category" id="fCat">${CAT_OPTS('CAT1')}</select><span class="hint" id="fCatHint"></span></div>
@@ -2616,10 +2623,13 @@ function bindAdd() {
     if (items.some(i => i.code === cur)) f.code.value = cur;
     fillVariants();
   };
+  // คำอธิบายการนับชั่วโมง: แสดงเฉพาะเมื่อช่องนี้เป็นชั่วโมง
+  const hrHint = (on) => { document.getElementById('fHrHint').textContent = on ? 'นับเฉพาะชั่วโมงการเรียนรู้ ไม่นับพิธีเปิดที่ไม่มีการบรรยายหรือเสวนา ช่วงเบรค พักเที่ยง กิจกรรมนันทนาการ' : ''; };
   const fillVariants = () => {
     const code = f.code.value, it = ITEM(code);
     f.variant.innerHTML = it.variants.map(v => `<option value="${v.key}">${esc(v.label)} · ${v.points} หน่วย/${v.per === 'hour' ? 'ชม.' : 'รายการ'}</option>`).join('');
     f.amount.previousElementSibling.textContent = isHour(code, f.variant.value) ? 'จำนวนชั่วโมง' : 'จำนวนรายการ';
+    hrHint(isHour(code, f.variant.value));
     const hint = [it.capPerRenewal ? `เพดานต่อการต่ออายุ ${it.capPerRenewal}` : '', it.capPerCourse ? `เพดานต่อหลักสูตร ${it.capPerCourse}` : '', it.waiver ? 'ข้อยกเว้น (ครบ 50 ในรายการเดียว)' : ''].filter(Boolean).join(' · ');
     document.getElementById('fHint').textContent = hint;
     if (it.fixedCategory) { f.category.value = it.fixedCategory; f.category.disabled = true; document.getElementById('fCatHint').textContent = 'ระบบกำหนดหมวดให้ตามคู่มือ'; }
@@ -2644,6 +2654,7 @@ function bindAdd() {
     f.org.readOnly = db; f.title.readOnly = db;
     document.getElementById('dbHint').textContent = db ? (row ? (typeless ? 'รายการนี้ยังไม่ระบุประเภท กรุณาเลือกประเภทและชนิด' : `ชนิด ${row.itemCode} · หมวด 1 ${row.cat1} · หมวด 2 ${row.cat2} หน่วยคะแนน (แสดงตามเต็ม)`) : 'พิมพ์เพื่อค้นหาและเลือกรายการ') : '';
     if (db) { f.amount.previousElementSibling.textContent = 'จำนวนชั่วโมงที่เข้าร่วม'; }
+    hrHint(db || (!!f.code.value && isHour(f.code.value, f.variant.value)));
     if (row) { f.org.value = row.org; f.title.value = row.title; }
     updatePreview(f);
   };
@@ -2710,12 +2721,10 @@ function updatePreview(f) {
   if (p.quote.errors.length) msgs.push(...p.quote.errors);
   if (p.notes.length) msgs.push(...p.notes.map(n => 'ตัดคะแนน: ' + n));
   if (!amount) msgs.push('กรุณาระบุจำนวน');
-  const cat = RULES.resolveCategory(code, f.category.value);
-  const blk = intakeBlock(U.mid, code, cat), room = intakeStatus(U.mid).room[cat];
+  const blk = intakeBlock(U.mid);
   if (blk) msgs.push(blk);
-  else if (room > 0 && p.counted > room) msgs.push(`เกินเกณฑ์ปิดการรับ · นับได้เพียง ${room} หน่วยที่เหลือ`);
   let got = p.inPeriod && !p.quote.errors.length ? Math.min(p.counted, want) : 0;
-  if (blk) got = 0; else if (room > 0) got = Math.min(got, room);
+  if (blk) got = 0;
   document.getElementById('pvPts').textContent = got;
   document.getElementById('pvExp').textContent = hr ? `${amount} ชม. · ${p.quote.explanation || ''}` : `${amount} รายการ · ${p.quote.explanation || ''}`;
   document.getElementById('pvMsg').innerHTML = msgs.length
@@ -2757,7 +2766,7 @@ FORMS.addClaim = (f) => {
   if (f.points.value !== '' && +f.points.value > previewClaim(U.mid, { itemCode: code, variant: f.variant.value, title: f.title.value, activityDate: new Date(f.date.value + 'T00:00'), category: f.category.value, hours: hr ? amount : 0, quantity: hr ? 1 : amount }).quote.max)
     return toast('หน่วยที่ขอเกินที่คำนวณได้');
   if (!edit) {
-    const blk = intakeBlock(U.mid, code, RULES.resolveCategory(code, f.category.value));
+    const blk = intakeBlock(U.mid);
     if (blk) return notAllowed(blk);
   }
   U.addCode = code;
@@ -2865,7 +2874,7 @@ VIEWS.mAssess = () => {
 
   const part1 = `<form class="card" data-form="assessInfo">
     <div class="spread"><h2>ส่วนที่ 1 · ข้อมูลผู้ขอรับการประเมิน</h2><span class="muted small">ช่องหน่วยงาน เบอร์ และอีเมล แก้ไขได้ตลอด</span></div>
-    <div class="ro-grid">${roField('ชื่อ-สกุล', m.name)}${roField('เลขที่สมาชิกสามัญ', m.memberNo)}${roField('เลขที่รับใบอนุญาต', m.licenseNo)}${roField('วันที่ได้รับใบอนุญาต', fmt(m.issued))}${roField('วันหมดอายุใบอนุญาต', fmt(m.expires))}${m.prevLicenseNo ? roField('เลขที่ใบอนุญาตเดิม', m.prevLicenseNo) : ''}</div>
+    <div class="ro-grid">${roField('ชื่อ-สกุล', m.name)}${roField('เลขที่สมาชิกสามัญ', m.memberNo)}${roField('วันที่ออกบัตรสมาชิก', m.cardIssued ? fmt(m.cardIssued) : '-')}${roField('วันหมดอายุบัตรสมาชิก', m.memberExpires ? fmt(m.memberExpires) : '-')}${roField('เลขที่รับใบอนุญาต', m.licenseNo)}${roField('วันที่ได้รับใบอนุญาต', fmt(m.issued))}${roField('วันหมดอายุใบอนุญาต', fmt(m.expires))}${m.prevLicenseNo ? roField('เลขที่ใบอนุญาตเดิม', m.prevLicenseNo) : ''}</div>
     <div class="ed-grid">${ASSESS_EDITABLE.map(([k, label]) => edField(k, label, m[k], false, ed[k], typeOf[k])).join('')}</div>
     <p class="muted small" style="margin-top:10px">ข้อมูลที่แก้ไขจะแสดงในแบบ ศตน.2 ด้านล่างทันที · กรณีเปลี่ยนชื่อ-สกุล หรือโอน/ย้ายหน่วยงาน ให้แนบหลักฐานประกอบ</p>
     <div class="row" style="margin-top:12px"><button class="btn primary" type="submit">บันทึกข้อมูลส่วนที่ 1</button></div>
@@ -2894,6 +2903,7 @@ VIEWS.mAssess = () => {
 
   let gate;
   if (a.status !== 'IDLE' && a.status !== 'REJECTED') gate = a.renew ? `<div class="notice ${a.renew === 'AFTER' ? 'warn' : 'ok'}"><span class="ic">i</span><div><b>${RENEW_LABEL[a.renew]}</b> · ${a.renew === 'AFTER' ? 'ยื่นหลังวันที่ใบอนุญาตหมดอายุ เมื่อผ่านการประเมินจะได้รับเลขที่ใบอนุญาตใหม่' : 'ยื่นก่อนวันหมดอายุ ใช้เลขที่ใบอนุญาตเดิมและต่ออายุ'}</div></div>` : '';
+  else if (!ev.membershipActive) gate = `<div class="notice warn"><span class="ic">!</span><div>บัตรสมาชิกหมดอายุ ${m.memberExpires ? fmt(m.memberExpires) : ''} กรุณาต่ออายุที่ระบบสมาชิกของสภาฯ ก่อนยื่น ศตน.2</div></div>`;
   else if (ev.canApply) gate = `<div class="notice ok"><span class="ic">✓</span><div>ผ่านเกณฑ์และอยู่ในช่วงขอประเมิน (เหลือ ${ev.daysToExpiry} วัน)</div></div>`;
   else if (ev.meetsCredits) gate = `<div class="notice"><span class="ic">i</span><div>ผ่านเกณฑ์แล้ว ปุ่มจะเปิดเมื่อใบอนุญาตเหลือไม่เกิน 180 วัน (อีก ${ev.daysToExpiry - 180} วัน)</div></div>`;
   else gate = `<div class="notice"><span class="ic">i</span><div>ยังไม่ผ่านเกณฑ์ · หมวด 1 ${ev.approved.cat1}/40 · หมวด 2 ${ev.approved.cat2}/10 · ${ev.approved.types.length} ประเภท</div></div>`;
@@ -2972,9 +2982,9 @@ function ศตน2Html(mid) {
     <div class="ศตน2-head"><b>ศตน. 2</b><span>มีผลบังคับใช้ 1 ตุลาคม 2567</span></div>
     <h2 style="text-align:center;margin-top:8px">แบบฟอร์มรายงานการขอรับการประเมินหน่วยคะแนน<br>การศึกษาต่อเนื่องสำหรับผู้ประกอบวิชาชีพสังคมสงเคราะห์รับอนุญาต (ประเภทบุคคล)</h2>
     <h3 style="margin-top:14px">ส่วนที่ 1 การตรวจสอบโดยสำนักงานสภาวิชาชีพสังคมสงเคราะห์</h3>
-    <table class="ศตน2-t"><tbody>
+    <table class="ศตน2-t ศตน2-nogrid"><tbody>
       <tr><td style="width:28%">1. ชื่อ-สกุล</td><td colspan="3">${esc(m.name)}</td></tr>
-      <tr><td>2. เลขที่สมาชิกสามัญ</td><td>${esc(m.memberNo || '-')}</td><td>หมดอายุ ${m.expires ? fmt(m.expires) : '-'}</td><td></td></tr>
+      <tr><td>2. เลขที่สมาชิกสามัญ</td><td>${esc(m.memberNo || '-')}</td><td>ออกบัตร ${m.cardIssued ? fmt(m.cardIssued) : '-'}</td><td>หมดอายุ ${m.memberExpires ? fmt(m.memberExpires) : '-'}</td></tr>
       <tr><td>3. เลขที่รับใบอนุญาต</td><td>${esc(m.licenseNo)}</td><td>ออก ${m.issued ? fmt(m.issued) : '-'}</td><td>หมดอายุ ${m.expires ? fmt(m.expires) : '-'}</td></tr>
       <tr><td>4. หน่วยงาน</td>${hl('orgName', m.orgName)}</tr>
       <tr><td>เบอร์โทรศัพท์มือถือ</td>${hl('phone', m.phone)}</tr>
@@ -3218,7 +3228,7 @@ function courseFormHtml(k) {
         <div class="field"><label>ถึงวันที่</label><input type="date" name="endDate" required value="${dStr(v.endDate || v.startDate)}"></div>
       </div>
       <div class="two">
-        <div class="field"><label>จำนวนชั่วโมงรวม</label><input type="number" name="hours" min="1" step="0.5" value="${v.hours ?? 6}" required></div>
+        <div class="field"><label>จำนวนชั่วโมงรวม</label><input type="number" name="hours" min="1" step="0.5" value="${v.hours ?? 6}" required><span class="hint">นับเฉพาะชั่วโมงการเรียนรู้ ไม่นับพิธีเปิดที่ไม่มีการบรรยายหรือเสวนา ช่วงเบรค พักเที่ยง และกิจกรรมนันทนาการ</span></div>
         <div class="field"><label>ขอบเขตโครงการ (ข้อ 2.14)</label><select name="scope"><option value="DOM" ${v.scope !== 'INTL' ? 'selected' : ''}>ในประเทศ</option><option value="INTL" ${v.scope === 'INTL' ? 'selected' : ''}>ระหว่างประเทศ</option></select></div>
       </div>
       <div class="field"><label>ชนิดกิจกรรมของหลักสูตร (ใช้นำเข้าคะแนนผู้เข้าร่วม)</label><select name="itemVariant">${COURSE_ITEM_OPTS(v.itemCode ? v.itemCode + '|' + (v.variant || 'standard') : '')}</select></div>
@@ -3733,11 +3743,14 @@ VIEWS.rClaim = () => {
       <div class="field" style="margin-bottom:6px"><label>Assign ให้ผู้ตรวจ (เลือกได้หลายคนในหน้า Assign งาน)</label>
         <select name="rev">${reviewers().map(u => `<option value="${u.id}" ${u.id === c.assigneeId ? 'selected' : ''}>${esc(u.name)} · งานค้าง ${openCount(u.id)}</option>`).join('')}</select></div>
       <button class="btn sm" type="submit">${c.assigneeId ? 'เปลี่ยนผู้รับผิดชอบ' : 'Assign'}</button></form>` : '';
+  const dbRow = c.route !== 'DB' ? dbRowForClaim(c) : null;
+  const dbRef = dbRow ? RULES.quoteFromDb(dbRow, c.category).points : 0;
+  const dbRefNotice = dbRef > 0 ? `<div class="notice warn" style="margin-bottom:8px"><span class="ic">i</span><div>รายการนี้ตรงกับรายการที่สภาฯ รับรองแล้ว "${esc(dbRow.title)}" · คะแนนเต็มในฐานข้อมูล ${dbRef} หน่วย (อ้างอิงเท่านั้น) ผู้ตรวจอนุมัติได้ตามเพดานของกฎ ${q} หน่วย ถ้าลดคะแนน ระบบบันทึกเหตุผลตามคู่มือให้อัตโนมัติ</div></div>` : '';
   const actions = !can ? `<div class="notice"><span class="ic">i</span><div>รายการนี้มอบหมายให้ ${esc(claimOwner(c))} · ท่านดูได้แต่ไม่แก้ไข</div></div>`
     : ['SUBMITTED', 'IN_REVIEW', 'NEED_INFO'].includes(c.status) ? `
       <form class="card" data-form="rNeed" data-id="${c.id}" style="background:var(--bg)"><div class="field" style="margin-bottom:6px"><label>ขอเอกสารเพิ่มเติม (สมาชิกต้องตอบภายใน 14 วัน)</label><textarea name="text" required placeholder="ระบุเอกสารที่ต้องการ"></textarea></div><button class="btn warn sm" type="submit">ขอเอกสารเพิ่มเติม</button></form>
       <form class="card" data-form="rComment" data-id="${c.id}" style="background:var(--bg)"><div class="field" style="margin-bottom:6px"><label>ความเห็น (ไม่เปลี่ยนสถานะ)</label><textarea name="text" required></textarea></div><button class="btn sm" type="submit">บันทึกความเห็น</button></form>
-      <form class="card" data-form="rApprove" data-id="${c.id}" style="background:var(--bg)"><div class="field" style="margin-bottom:6px"><label>คะแนนที่อนุมัติ (สูงสุดตามกฎ ${q} หน่วย)</label><input type="number" name="points" min="0" step="0.5" value="${c.requested}" ${c.route === 'DB' ? 'readonly' : ''}></div><div class="field" style="margin-bottom:6px"><label>เหตุผล (ต้องกรอกเมื่อลดคะแนน)</label><input type="text" name="reason"></div><button class="btn ok sm" type="submit">อนุมัติ</button></form>
+      ${dbRefNotice}<form class="card" data-form="rApprove" data-id="${c.id}" style="background:var(--bg)"><div class="field" style="margin-bottom:6px"><label>คะแนนที่อนุมัติ (สูงสุดตามกฎ ${q} หน่วย)</label><input type="number" name="points" min="0" step="0.5" value="${c.requested}" ${c.route === 'DB' ? 'readonly' : ''}></div><div class="field" style="margin-bottom:6px"><label>เหตุผล (ต้องกรอกเมื่อลดคะแนน)</label><input type="text" name="reason"></div><button class="btn ok sm" type="submit">อนุมัติ</button></form>
       <form class="card" data-form="rReject" data-id="${c.id}" style="background:var(--bg)"><div class="field" style="margin-bottom:6px"><label>ไม่อนุมัติ (ต้องระบุเหตุผล)</label><input type="text" name="reason" required></div><button class="btn danger sm" type="submit">ไม่อนุมัติ</button></form>`
     : `<div class="notice ${c.status === 'APPROVED' ? 'ok' : 'bad'}"><span class="ic">${c.status === 'APPROVED' ? '✓' : '✕'}</span><div>${claimChip(c.status)} ${c.reason ? esc(c.reason) : ''}</div></div>`;
   return `<div class="page-head"><div><h1>${esc(c.title)}</h1><p class="code">${c.id} · ${esc(itemShort(c.itemCode))} · ${CAT_NAME[c.category]}</p></div>
@@ -3925,7 +3938,7 @@ VIEWS.rAssessDetail = () => {
       <td style="white-space:nowrap">${esc(TYPE_LABEL[x.type] || '-')}<div class="tiny muted">${CAT_NAME[x.category].split(' · ')[0]}</div></td>
       <td style="white-space:nowrap">${c.activityDate ? fmt(c.activityDate) : '-'}</td><td class="num">${x.claimed}</td><td class="num"><b>${x.counted}</b></td></tr>`;
   }).join('');
-  const info = [['ชื่อสมาชิก', esc(m.name)], ['เลขที่สมาชิกสามัญ', esc(m.memberNo || '-')], ['หน่วยงาน', esc(m.orgName || '-')], ['โทรศัพท์', esc(m.phone || '-')], ['อีเมล', esc(m.email || '-')],
+  const info = [['ชื่อสมาชิก', esc(m.name)], ['เลขที่สมาชิกสามัญ', esc(m.memberNo || '-')], ['วันที่ออกบัตรสมาชิก', m.cardIssued ? fmt(m.cardIssued) : '-'], ['วันหมดอายุบัตรสมาชิก', m.memberExpires ? fmt(m.memberExpires) : '-'], ['หน่วยงาน', esc(m.orgName || '-')], ['โทรศัพท์', esc(m.phone || '-')], ['อีเมล', esc(m.email || '-')],
     ['เลขที่รับใบอนุญาต', esc(m.licenseNo)], ['วันที่ได้รับใบอนุญาต', fmt(m.issued)], ['วันหมดอายุใบอนุญาต', fmt(m.expires)], ...(m.prevLicenseNo ? [['เลขที่ใบอนุญาตเดิม', esc(m.prevLicenseNo)]] : []),
     ['กลุ่มการต่ออายุ', RENEW_LABEL[renewType(m.id)] || '-'], ['ยื่น ศตน.2 เมื่อ (ครั้งแรก)', a.at ? fmtT(a.at) : '-'], ['ส่งกลับแก้ไข', (a.resubmits || []).length + ' ครั้ง'], ['จำนวนรายการที่นับได้', ev.counted.filter(x => x.counted > 0).length + ' รายการ']];
   const edits = (a.edits || []).map(e => `<tr><td>${esc((ASSESS_EDITABLE.find(([k]) => k === e.field) || [, e.field])[1])}</td><td>${esc(e.from || '-')}</td><td>${esc(e.to || '-')}</td><td>${fmtT(e.at)}</td></tr>`).join('');
