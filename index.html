@@ -537,6 +537,14 @@ input[type=file]::file-selector-button{font-family:inherit;font-size:13px;font-w
 input[type=file]::file-selector-button:hover{background:var(--bg)}
 input[type=file]:disabled::file-selector-button{opacity:.45;cursor:not-allowed}
 
+/* ตารางรายชื่อวิทยากร/ผู้จัด: ช่องให้หน้าตาเดียวกับช่องอื่นในฟอร์ม และปุ่มลบอยู่ในคอลัมน์สุดท้ายภายในกรอบ */
+table.rowtbl{table-layout:fixed}
+table.rowtbl th:nth-child(1),table.rowtbl td:nth-child(1){width:44px}
+table.rowtbl th:last-child,table.rowtbl td:last-child{width:72px;text-align:center}
+table.rowtbl td input:not([type]),table.rowtbl td input[type=text]{width:100%;min-width:140px;box-sizing:border-box;border:1px solid var(--line);border-radius:10px;padding:8px 11px;background:var(--surface);font-size:14.5px}
+table.rowtbl td select{width:100%;min-width:130px;box-sizing:border-box}
+table.rowtbl td input[type=number]{width:100%;min-width:70px;box-sizing:border-box}
+
 </style>
 </head>
 <body data-dir="a">
@@ -3188,13 +3196,13 @@ const spRowHtml = (i, v = {}) => `<tr id="sp-row-${i}"><td>${i + 1}</td>
   <td><input name="sp_name_${i}" value="${esc(v.name || '')}" placeholder="ชื่อ-นามสกุล"></td><td><input name="sp_lic_${i}" value="${esc(v.licenseNo || '')}" placeholder="ส.xx-xxxxx"></td>
   <td><input type="number" min="0" step="0.5" name="sp_c1_${i}" value="${v.cat1 ?? 0}"></td><td><input type="number" min="0" step="0.5" name="sp_c2_${i}" value="${v.cat2 ?? 0}"></td>
   <td>${cvCell('sp', i, v)}</td>
-  <td><button type="button" class="mini" data-cmd="delRow" data-arg="sp|${i}">ลบ</button></td></tr>`;
+  <td><button type="button" class="btn sm" data-cmd="delRow" data-arg="sp|${i}">ลบ</button></td></tr>`;
 const ogRowHtml = (i, v = {}) => `<tr id="og-row-${i}"><td>${i + 1}</td>
   <td><input name="og_name_${i}" value="${esc(v.name || '')}" placeholder="ชื่อ-นามสกุล"></td><td><input name="og_lic_${i}" value="${esc(v.licenseNo || '')}" placeholder="ส.xx-xxxxx"></td>
   <td><select name="og_role_${i}"><option value="LEAD" ${v.role === 'LEAD' ? 'selected' : ''}>ผู้รับผิดชอบหลัก</option><option value="COMMITTEE" ${v.role !== 'LEAD' ? 'selected' : ''}>คณะกรรมการ</option></select></td>
   <td><input type="number" min="0" step="0.5" name="og_c1_${i}" value="${v.cat1 ?? 0}"></td><td><input type="number" min="0" step="0.5" name="og_c2_${i}" value="${v.cat2 ?? 0}"></td>
   <td>${cvCell('og', i, v)}</td>
-  <td><button type="button" class="mini" data-cmd="delRow" data-arg="og|${i}">ลบ</button></td></tr>`;
+  <td><button type="button" class="btn sm" data-cmd="delRow" data-arg="og|${i}">ลบ</button></td></tr>`;
 /** แถวถัดไปของตาราง (ดัชนีไม่ซ้ำแม้ลบแล้ว) */
 const nextRowIdx = (tb) => { const i = +tb.dataset.next || 0; tb.dataset.next = i + 1; return i; };
 CMDS.addRow = (kind) => {
@@ -3235,12 +3243,12 @@ function courseFormHtml(k) {
       <div class="field"><label>อีเมลผู้ประสานงาน</label><input type="email" name="coordEmail" required value="${esc(v.coordEmail || '')}" placeholder="name@example.com"></div>
 
       <h3 class="sec-h">2 · รายชื่อวิทยากร <span class="muted small">(ข้อ 2.9 · 3 หน่วยต่อชั่วโมง เพดานตามชั่วโมงหลักสูตร)</span></h3>
-      <div class="tablewrap"><table><thead><tr><th>ลำดับ</th><th>ชื่อ-นามสกุล</th><th>เลขที่ใบอนุญาต</th><th class="num">สังคมสงเคราะห์</th><th class="num">ความรู้ทั่วไป</th><th>ประวัติ (ไม่บังคับ)</th><th></th></tr></thead>
+      <div class="tablewrap"><table class="rowtbl"><thead><tr><th>ลำดับ</th><th>ชื่อ-นามสกุล</th><th>เลขที่ใบอนุญาต</th><th class="num">สังคมสงเคราะห์</th><th class="num">ความรู้ทั่วไป</th><th>ประวัติ (ไม่บังคับ)</th><th></th></tr></thead>
         <tbody id="spBody" data-next="${(v.speakers || []).length}">${sp}</tbody></table></div>
       <button type="button" class="btn sm" style="margin-top:6px" data-cmd="addRow" data-arg="sp">+ เพิ่มวิทยากร</button>
 
       <h3 class="sec-h">3 · รายชื่อผู้จัด <span class="muted small">(ข้อ 2.14 · ผู้รับผิดชอบหลัก 5 หรือ 8 · คณะกรรมการ 3 หรือ 5 หน่วยต่อโครงการ ตามขอบเขต)</span></h3>
-      <div class="tablewrap"><table><thead><tr><th>ลำดับ</th><th>ชื่อ-นามสกุล</th><th>เลขที่ใบอนุญาต</th><th>บทบาท</th><th class="num">สังคมสงเคราะห์</th><th class="num">ความรู้ทั่วไป</th><th>ประวัติ (ไม่บังคับ)</th><th></th></tr></thead>
+      <div class="tablewrap"><table class="rowtbl"><thead><tr><th>ลำดับ</th><th>ชื่อ-นามสกุล</th><th>เลขที่ใบอนุญาต</th><th>บทบาท</th><th class="num">สังคมสงเคราะห์</th><th class="num">ความรู้ทั่วไป</th><th>ประวัติ (ไม่บังคับ)</th><th></th></tr></thead>
         <tbody id="ogBody" data-next="${(v.organizers || []).length}">${og}</tbody></table></div>
       <button type="button" class="btn sm" style="margin-top:6px" data-cmd="addRow" data-arg="og">+ เพิ่มผู้จัด</button>
 
