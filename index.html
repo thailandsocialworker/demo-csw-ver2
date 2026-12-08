@@ -556,6 +556,21 @@ table.rowtbl td input[type=number]{width:100%;min-width:70px;box-sizing:border-b
 .lockpop-note{font-size:14px;color:#6B7280;margin:14px 0 18px;line-height:1.7}
 .lockpop-btn{display:block;width:100%;background:#1E2F63;color:#fff;border:0;border-radius:14px;padding:16px;font-size:17px;font-weight:600;cursor:pointer;font-family:inherit}
 
+/* ตัวเลือก ค้นหารายการที่สภาฯ รับรองแล้ว: กล่องค้นหา รายการผลลัพธ์ และรายการที่เลือก */
+.dbpick-note{font-size:13px;color:#6B7280;margin:6px 0 8px}
+.dbpick-list{border:1px solid #CBD5E1;border-radius:12px;max-height:300px;overflow:auto;background:#fff}
+.dbpick-count{font-size:12.5px;color:#6B7280;padding:8px 12px;background:#F8FAFC;border-bottom:1px solid #E2E8F0;position:sticky;top:0}
+.dbpick-item{display:block;width:100%;text-align:left;padding:11px 12px;border:0;border-bottom:1px solid #E2E8F0;background:#fff;cursor:pointer;font-family:inherit}
+.dbpick-item:hover{background:#EEF3FB}
+.dbpick-item.on{background:#E6EEFB;box-shadow:inset 4px 0 0 #1E2F63}
+.dbpick-item b{display:block;font-size:15px;color:#1F2937;line-height:1.5;font-weight:600}
+.dbpick-item small{display:block;color:#6B7280;font-size:13px;margin-top:2px}
+.dbpick-empty{padding:16px 12px;color:#6B7280;font-size:14px;text-align:center}
+.dbpick-sel{margin-top:10px;border:2px solid #1E2F63;background:#E6EEFB;border-radius:12px;padding:12px 14px}
+.dbpick-sel-h{font-size:12px;font-weight:700;color:#1E2F63;margin-bottom:4px}
+.dbpick-sel b{display:block;font-size:15px;color:#1F2937;line-height:1.5}
+.dbpick-sel small{display:block;color:#4B5563;font-size:13px;margin-top:2px}
+
 </style>
 </head>
 <body data-dir="a">
@@ -2665,7 +2680,13 @@ VIEWS.mAdd = () => {
     <form class="card" id="addForm" data-form="addClaim">
     <p class="meta" style="margin-bottom:10px">เกณฑ์ปิดการรับ: หมวด 1 สูงสุด 50 หน่วย · หมวด 2 สูงสุด 20 หน่วย · ปิดทั้งระบบเมื่อครบทั้งสองหมวดและมีอย่างน้อย 2 ประเภท (ขั้นต่ำเพื่อต่ออายุ 40/10)</p>
       <div class="field"><label>เส้นทางการยื่น</label><div class="seg-group"><label class="seg-opt"><input type="radio" name="route" value="DB" checked> จากรายการที่สภาฯ รับรองแล้ว</label><label class="seg-opt"><input type="radio" name="route" value="RULE"> กิจกรรมอื่น</label></div></div>
-      <div class="field"><label>ค้นหารายการที่สภาฯ รับรองแล้ว</label><input type="text" name="dbPick" list="dbList" autocomplete="off" placeholder="พิมพ์ชื่อโครงการหรือหน่วยงาน"><datalist id="dbList">${dbRowsForMember(U.mid).map(r => `<option value="${esc(dbLabel(r))}"></option>`).join('')}</datalist><span class="hint" id="dbHint"></span></div>
+      <div class="field"><label>ค้นหารายการที่สภาฯ รับรองแล้ว</label>
+        <input type="text" id="dbSearch" autocomplete="off" placeholder="พิมพ์ชื่อโครงการ หน่วยงาน หรือวันที่ (ปี-เดือน-วัน)">
+        <input type="hidden" name="dbPick" value="">
+        <div class="dbpick-note">เลือกได้เฉพาะรายการที่อยู่ในช่วงใบอนุญาตที่ท่านถืออยู่</div>
+        <div class="dbpick-list" id="dbResults">${dbResultsHtml('')}</div>
+        <div id="dbSel"></div>
+        <span class="hint" id="dbHint"></span></div>
       <div class="field"><label>ประเภทกิจกรรม</label><select name="ctype" id="fType">${typeOpts}</select></div>
       <div class="field"><label>ชนิดของกิจกรรม</label><select name="code" id="fCode"></select><span class="hint" id="fHint"></span></div>
       <div class="field"><label>รูปแบบ / ระดับ</label><select name="variant" id="fVariant"></select></div>
@@ -2782,6 +2803,42 @@ function dbRowFromPick() {
   const v = el ? el.value : '';
   return v ? (approvedDbRows().find(r => dbLabel(r) === v) || null) : null;
 }
+/** รายการผลการค้นหาฐานข้อมูลที่สภาฯ รับรองแล้ว (เฉพาะช่วงใบอนุญาต) สูงสุด 30 รายการ */
+function dbPtsOf(r) { return r.cat2 > 0 && !(r.cat1 > 0) ? r.cat2 : r.cat1; }
+function dbDateTh(iso) { return new Date(iso + 'T00:00').toLocaleDateString('th-TH', { day: 'numeric', month: 'short', year: 'numeric' }); }
+function dbItemHtml(r, selected) {
+  return `<button type="button" class="dbpick-item${selected ? ' on' : ''}" data-dbpick="${esc(r.key)}">
+    <b>${esc(r.title)}</b>
+    <small>${esc(r.org)} · ${esc(dbDateTh(r.date))} · คะแนน ${dbPtsOf(r)}</small></button>`;
+}
+function dbResultsHtml(q) {
+  const term = (q || '').trim().toLowerCase();
+  const all = dbRowsForMember(U.mid).filter(r => !term || [r.title, r.org, r.date].some(x => String(x).toLowerCase().includes(term)));
+  if (!all.length) return `<div class="dbpick-empty">${term ? 'ไม่พบรายการที่ตรงกับคำค้น' : 'ไม่มีรายการที่อยู่ในช่วงใบอนุญาต'}</div>`;
+  const cur = document.querySelector('#addForm [name=dbPick]')?.value || '';
+  const shown = all.slice(0, 30).map(r => dbItemHtml(r, dbLabel(r) === cur)).join('');
+  return `<div class="dbpick-count">พบ ${all.length} รายการ${all.length > 30 ? ' · แสดง 30 รายการแรก พิมพ์เพิ่มเพื่อกรองให้แคบลง' : ''}</div>${shown}`;
+}
+function dbSelHtml(row) {
+  if (!row) return '';
+  return `<div class="dbpick-sel"><div class="dbpick-sel-h">เลือกแล้ว</div><b>${esc(row.title)}</b>
+    <small>${esc(row.org)} · ${esc(dbDateTh(row.date))} · คะแนนเต็ม ${dbPtsOf(row)}</small></div>`;
+}
+document.addEventListener('input', (e) => {
+  if (e.target.id !== 'dbSearch') return;
+  document.getElementById('dbResults').innerHTML = dbResultsHtml(e.target.value);
+});
+document.addEventListener('click', (e) => {
+  const b = e.target.closest && e.target.closest('[data-dbpick]');
+  if (!b) return;
+  const row = approvedDbRows().find(r => r.key === b.dataset.dbpick);
+  if (!row) return;
+  const f = document.getElementById('addForm');
+  f.dbPick.value = dbLabel(row);
+  document.getElementById('dbResults').innerHTML = dbResultsHtml(document.getElementById('dbSearch').value);
+  document.getElementById('dbSel').innerHTML = dbSelHtml(row);
+  updatePreview(f);
+});
 /** พรีวิวสำหรับเส้นทางฐานข้อมูล: แสดงคะแนนเต็มของแถวในฐานข้อมูล (ไม่คิดตามชั่วโมงที่เข้าร่วม) */
 function previewDb(f) {
   const row = dbRowFromPick();
