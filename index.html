@@ -1473,9 +1473,9 @@ function quoteFromDb(row, category) {
         return { max: 0, points: 0, errors: ['รายการนี้ไม่มีคะแนนในหมวดที่เลือก'], explanation: '' };
     return { max: pts, points: pts, errors: [], explanation: `${pts} หน่วย (ตามฐานข้อมูล)` };
 }
-/** ตัดสินคะแนนของการยื่นหนึ่งครั้งตามเส้นทาง: DB = จากฐานข้อมูล (ไม่รับคะแนนที่พิมพ์เอง), RULE = จากกฎ */
+/** ตัดสินคะแนนของการยื่นหนึ่งครั้งตามเส้นทาง: DB = เพดานจากฐานข้อมูลในหมวดที่เลือก, RULE = จากกฎ */
 function resolveSubmission(input) {
-    var _a, _b;
+    var _a, _b, _c;
     if (input.route === 'DB') {
         const row = input.dbRows.find(r => r.key === input.dbKey);
         if (!row)
@@ -1484,13 +1484,21 @@ function resolveSubmission(input) {
         if (!itemCode)
             return { points: 0, errors: ['กรุณาเลือกประเภทและชนิดกิจกรรม'], source: 'DB', category: input.category, itemCode: null };
         const q = quoteFromDb(row, input.category);
-        return { points: q.points, errors: q.errors, source: 'DB', category: input.category, itemCode };
+        if (q.errors.length)
+            return { points: 0, errors: q.errors, source: 'DB', category: input.category, itemCode };
+        // สมาชิกใส่หน่วยที่ขอได้ ไม่เกินคะแนนของแถวในหมวดที่เลือก (ว่าง = เต็มตามฐานข้อมูล)
+        const requested = (_b = input.requestedPoints) !== null && _b !== void 0 ? _b : q.max;
+        if (requested <= 0)
+            return { points: 0, errors: ['กรุณาระบุหน่วยที่ขอ'], source: 'DB', category: input.category, itemCode };
+        if (requested > q.max)
+            return { points: 0, errors: [`หน่วยที่ขอเกินที่ฐานข้อมูลกำหนด (สูงสุด ${q.max})`], source: 'DB', category: input.category, itemCode };
+        return { points: requested, errors: [], source: 'DB', category: input.category, itemCode };
     }
     const category = (0, engine_1.resolveCategory)(input.itemCode, input.category);
     const q = (0, engine_1.quoteClaim)({ itemCode: input.itemCode, variant: input.variant, hours: input.hours, quantity: input.quantity });
     if (q.errors.length)
         return { points: 0, errors: q.errors, source: 'RULE', category, itemCode: input.itemCode };
-    const requested = (_b = input.requestedPoints) !== null && _b !== void 0 ? _b : q.max;
+    const requested = (_c = input.requestedPoints) !== null && _c !== void 0 ? _c : q.max;
     if (requested > q.max)
         return { points: 0, errors: ['หน่วยที่ขอเกินที่คำนวณได้'], source: 'RULE', category, itemCode: input.itemCode };
     return { points: requested, errors: [], source: 'RULE', category, itemCode: input.itemCode };
@@ -1869,8 +1877,9 @@ function addClaim(mid, input, files) {
   const isDb = input.route === 'DB';
   let pts, variant = input.variant, category = RULES.resolveCategory(input.itemCode, input.category);
   if (isDb) {
-    // เส้นทางฐานข้อมูล: คะแนนมาจากฐานข้อมูล ไม่รับคะแนนที่พิมพ์เอง
-    const sub = RULES.resolveSubmission({ route: 'DB', dbKey: input.dbKey, dbRows: approvedDbRows(), itemCode: input.itemCode, variant: null, hours: input.hours || 0, quantity: 1, category: input.category });
+    // เส้นทางฐานข้อมูล: เพดานคะแนนมาจากฐานข้อมูลในหมวดที่เลือก สมาชิกใส่หน่วยที่ขอได้ไม่เกินเพดาน
+    const sub = RULES.resolveSubmission({ route: 'DB', dbKey: input.dbKey, dbRows: approvedDbRows(), itemCode: input.itemCode, variant: null, hours: input.hours || 0, quantity: 1, category: input.category,
+      requestedPoints: input.points != null && input.points !== '' ? +input.points : undefined });
     if (sub.errors.length) throw new Error(sub.errors[0]);
     pts = sub.points; variant = null; category = sub.category; input = { ...input, itemCode: sub.itemCode };
   } else {
@@ -2702,6 +2711,11 @@ VIEWS.mAdd = () => {
         <div class="field"><label>หน่วยคะแนนที่ขอ <span class="muted">(ว่าง = ระบบคำนวณให้ · แก้ได้ไม่เกินที่คำนวณ)</span></label><input type="number" min="0" step="0.5" name="points" id="fPoints" placeholder="อัตโนมัติ"></div>
       </div>
       <div class="field"><label>หมวดคะแนน</label><select name="category" id="fCat">${CAT_OPTS('CAT1')}</select><span class="hint" id="fCatHint"></span></div>
+      <div class="two" id="dbPtsWrap" style="display:none">
+        <div class="field"><label>หน่วยที่ขอ · ${CAT_NAME.CAT1} <span class="muted" id="dbCap1"></span></label><input type="number" min="0" step="0.5" name="pts1" placeholder="อัตโนมัติ"></div>
+        <div class="field"><label>หน่วยที่ขอ · ${CAT_NAME.CAT2} <span class="muted" id="dbCap2"></span></label><input type="number" min="0" step="0.5" name="pts2" placeholder="อัตโนมัติ"></div>
+      </div>
+      <div class="dbpick-note" id="dbPtsNote" style="display:none">ใส่หน่วยในหมวดที่ต้องการได้ทั้งสองหมวดในกิจกรรมเดียว ระบบแยกเป็นรายการตามหมวดให้อัตโนมัติ</div>
       <div class="field"><label>เอกสารหลักฐานตามชนิดกิจกรรม</label><div id="evNotice"></div><div class="meta" style="margin-bottom:6px">แนบได้หลายไฟล์ในแต่ละหมวด (PDF / JPG / PNG ไม่เกิน ${EV_MAX_MB} MB ต่อไฟล์)</div><div id="evBox"></div></div>
       <div class="field"><label>เอกสารอื่นๆ <span class="muted">(แนบได้อย่างน้อย ${EV_OTHER_MIN} ช่อง)</span></label><div id="evOther"></div>
         <button type="button" class="btn ghost sm" data-cmd="addOther">+ เพิ่มช่องเอกสารอื่น</button></div>
@@ -2758,8 +2772,12 @@ function bindAdd() {
     f.querySelector('[name=route]').closest('.field').style.display = editingClaim() ? 'none' : '';
     f.dbPick.closest('.field').style.display = db ? '' : 'none';
     [f.ctype, f.code, f.variant].forEach(el => { el.closest('.field').style.display = (db && !typeless) ? 'none' : ''; });
-    [f.points, f.category].forEach(el => { el.closest('.field').style.display = db ? 'none' : ''; });
-    f.org.readOnly = db; f.title.readOnly = db;
+    const newRule = !editingClaim() && f.route.value === 'RULE';
+    [f.points, f.category].forEach(el => { el.closest('.field').style.display = (db || newRule) ? 'none' : ''; });
+    document.getElementById('dbPtsWrap').style.display = (db || newRule) ? '' : 'none';
+    document.getElementById('dbPtsNote').style.display = (db || newRule) ? '' : 'none';
+    // ชื่อและหน่วยงานเติมจากฐานข้อมูลแล้ว แต่สมาชิกแก้ไขได้
+    f.org.readOnly = false; f.title.readOnly = false;
     document.getElementById('dbHint').textContent = db ? (row ? (typeless ? 'รายการนี้ยังไม่ระบุประเภท กรุณาเลือกประเภทและชนิด' : `ชนิด ${row.itemCode} · หมวด 1 ${row.cat1} · หมวด 2 ${row.cat2} หน่วยคะแนน (แสดงตามเต็ม)`) : 'พิมพ์เพื่อค้นหาและเลือกรายการ') : '';
     if (db) { f.amount.previousElementSibling.textContent = 'จำนวนชั่วโมงที่เข้าร่วม'; }
     hrHint(db || (!!f.code.value && isHour(f.code.value, f.variant.value)));
@@ -2771,7 +2789,7 @@ function bindAdd() {
   f.dbPick.addEventListener('change', syncRoute);
   f.code.addEventListener('change', fillVariants);
   f.variant.addEventListener('change', fillVariants);
-  ['amount', 'date', 'dateTo', 'points', 'category'].forEach(n => f[n].addEventListener('input', () => updatePreview(f)));
+  ['amount', 'date', 'dateTo', 'points', 'category', 'pts1', 'pts2'].forEach(n => f[n].addEventListener('input', () => updatePreview(f)));
   f.category.addEventListener('change', () => updatePreview(f));
   // ค่าเริ่มต้น: ประเภทที่ 1 (หรือประเภทของชนิดที่เลือกไว้ก่อนหน้า)
   const cur = U.addCode && ITEM(U.addCode) ? U.addCode : '1.1.1';
@@ -2835,26 +2853,110 @@ document.addEventListener('click', (e) => {
   if (!row) return;
   const f = document.getElementById('addForm');
   f.dbPick.value = dbLabel(row);
+  // เติมรายละเอียดจากฐานข้อมูลลงช่องที่สมาชิกต้องกรอก (ยังแก้ไขได้)
+  f.title.value = row.title;
+  f.org.value = row.org;
+  f.date.value = row.date;
+  f.dateTo.value = row.date;
   document.getElementById('dbResults').innerHTML = dbResultsHtml(document.getElementById('dbSearch').value);
   document.getElementById('dbSel').innerHTML = dbSelHtml(row);
   updatePreview(f);
 });
 /** พรีวิวสำหรับเส้นทางฐานข้อมูล: แสดงคะแนนเต็มของแถวในฐานข้อมูล (ไม่คิดตามชั่วโมงที่เข้าร่วม) */
+/** แผนการยื่นเส้นทางฐานข้อมูล: หนึ่งรายการต่อหนึ่งหมวดที่ขอ (ช่องว่าง = เต็มตามเพดานของหมวดนั้น) */
+function dbParts(f, row) {
+  const out = [];
+  for (const [cat, name, num] of [['CAT1', 'pts1', 1], ['CAT2', 'pts2', 2]]) {
+    const cap = cat === 'CAT1' ? row.cat1 : row.cat2;
+    const raw = f[name].value;
+    if (cap <= 0) { if (raw !== '' && +raw > 0) out.push({ cat, err: `รายการนี้ไม่มีคะแนนในหมวด ${num}` }); continue; }
+    const want = raw === '' ? cap : +raw;
+    if (!(want > 0)) continue;
+    if (want > cap) out.push({ cat, err: `หน่วยหมวด ${num} ที่ขอเกินที่ฐานข้อมูลกำหนด (สูงสุด ${cap})` });
+    else out.push({ cat, pts: want });
+  }
+  return out;
+}
+function dbCapLabels(row) {
+  document.getElementById('dbCap1').textContent = row ? `(สูงสุด ${row.cat1 || 0})` : '';
+  document.getElementById('dbCap2').textContent = row ? `(สูงสุด ${row.cat2 || 0})` : '';
+}
 function previewDb(f) {
   const row = dbRowFromPick();
+  dbCapLabels(row);
   const msgs = [];
   if (row && !dbRowInPeriod(U.mid, row)) msgs.push('รายการนี้อยู่นอกช่วงถือใบอนุญาต ไม่สามารถเลือกได้');
   const blk = intakeBlock(U.mid);
   if (blk) msgs.push(blk);
+  let total = 0, breakdown = [];
+  if (row) {
+    const parts = dbParts(f, row);
+    if (!parts.length) msgs.push('กรุณาระบุหน่วยที่ขอในอย่างน้อยหนึ่งหมวด');
+    parts.forEach(p => { if (p.err) msgs.push(p.err); else { total += p.pts; breakdown.push(`${CAT_NAME[p.cat]}: ${p.pts} หน่วย`); } });
+  }
   const ok = !!row && !msgs.length;
-  const pts = ok ? (row.cat2 > 0 && !(row.cat1 > 0) ? row.cat2 : row.cat1) : 0;
-  document.getElementById('pvPts').textContent = pts;
-  document.getElementById('pvExp').textContent = 'คะแนนเต็มตามฐานข้อมูล · ไม่คิดตามชั่วโมงที่เข้าร่วม';
+  document.getElementById('pvPts').textContent = ok ? total : 0;
+  document.getElementById('pvExp').textContent = breakdown.length ? breakdown.join(' · ') + ' · ตามเพดานฐานข้อมูล ไม่คิดตามชั่วโมง' : 'เพดานตามฐานข้อมูลในแต่ละหมวด · ไม่คิดตามชั่วโมงที่เข้าร่วม';
   document.getElementById('pvMsg').innerHTML = msgs.map(m => `<div class="notice bad" style="margin-bottom:6px"><span class="ic">✕</span><div>${esc(m)}</div></div>`).join('');
   document.getElementById('pvNotes').textContent = '';
 }
+/** กิจกรรมที่ยื่นเอง: หนึ่งรายการต่อหนึ่งหมวดที่ใช้ได้ (รายการที่กำหนดหมวดตายตัวเหลือหมวดเดียว) */
+function rulePlan(f) {
+  const code = f.code.value, it = ITEM(code), amount = +f.amount.value || 0, hr = isHour(code, f.variant.value);
+  const date = f.date.value ? new Date(f.date.value + 'T00:00') : null;
+  const bad = [], warn = [], plans = [];
+  const cats = it && it.fixedCategory ? [it.fixedCategory] : ['CAT1', 'CAT2'];
+  let total = 0, anyWant = false, explanation = '';
+  if (!date) bad.push('กรุณาเลือกวันที่เริ่มกิจกรรม');
+  if (!amount) bad.push('กรุณาระบุจำนวน');
+  for (const cat of cats) {
+    const num = cat === 'CAT1' ? 1 : 2, raw = f[cat === 'CAT1' ? 'pts1' : 'pts2'].value;
+    const p = previewClaim(U.mid, { itemCode: code, variant: f.variant.value, title: f.title.value, activityDate: date || S.today,
+      category: cat, hours: hr ? amount : 0, quantity: hr ? 1 : amount });
+    if (!explanation && p.quote.explanation) explanation = p.quote.explanation;
+    if (date && !p.inPeriod) bad.push('วันที่อยู่นอกช่วงถือใบอนุญาต ระบบจะไม่นับกิจกรรมนี้');
+    p.quote.errors.forEach(e => bad.push(e));
+    p.notes.forEach(n => warn.push('ตัดคะแนน: ' + n));
+    const cap = date && p.inPeriod && !p.quote.errors.length ? Math.min(p.counted, p.quote.max) : 0;
+    document.getElementById(num === 1 ? 'dbCap1' : 'dbCap2').textContent = `(สูงสุด ${cap})`;
+    const want = raw === '' ? cap : +raw;
+    if (!(want > 0)) continue;
+    anyWant = true;
+    if (want > cap) bad.push(`หน่วยหมวด ${num} ที่ขอเกินที่คำนวณได้ (สูงสุด ${cap})`);
+    else { total += want; plans.push({ category: cat, points: String(want) }); }
+  }
+  if (!anyWant) bad.push('กรุณาระบุหน่วยที่ขอในอย่างน้อยหนึ่งหมวด');
+  const blk = intakeBlock(U.mid);
+  if (blk) bad.push(blk);
+  return { bad: [...new Set(bad)], warn: [...new Set(warn)], total: bad.length ? 0 : total, plans, explanation,
+    breakdown: plans.map(pl => `${CAT_NAME[pl.category]}: ${pl.points} หน่วย`) };
+}
+/** แสดงช่องหมวดตามรายการ: รายการที่กำหนดหมวดตายตัวเห็นเฉพาะหมวดนั้น */
+function syncPtsFields(f) {
+  const it = ITEM(f.code.value);
+  const fixed = it && it.fixedCategory;
+  f.pts1.closest('.field').style.display = (!fixed || fixed === 'CAT1') ? '' : 'none';
+  f.pts2.closest('.field').style.display = (!fixed || fixed === 'CAT2') ? '' : 'none';
+}
+function previewRule(f) {
+  syncPtsFields(f);
+  const code = f.code.value, amount = +f.amount.value || 0, hr = isHour(code, f.variant.value);
+  const r = rulePlan(f);
+  const it = ITEM(code);
+  document.getElementById('pvPts').textContent = r.total;
+  const head = hr ? `${amount} ชม.` : `${amount} รายการ`;
+  document.getElementById('pvExp').textContent = r.breakdown.length
+    ? `${head} · ${r.breakdown.join(' · ')}${r.explanation ? ' · ' + r.explanation : ''}`
+    : `${head} · ${r.explanation || ''}`;
+  const msgs = [...r.bad.map(m => ({ t: 'bad', m })), ...r.warn.map(m => ({ t: 'warn', m }))];
+  document.getElementById('pvMsg').innerHTML = msgs.length
+    ? msgs.map(x => `<div class="notice ${x.t}" style="margin-bottom:6px"><span class="ic">${x.t === 'warn' ? '!' : '✕'}</span><div>${esc(x.m)}</div></div>`).join('')
+    : `<div class="notice ok"><span class="ic">✓</span><div>ผ่านเงื่อนไขเพดานและช่วงเวลา</div></div>`;
+  document.getElementById('pvNotes').textContent = it && it.evidence && it.evidence.length ? 'เอกสารที่ต้องแนบ: ' + it.evidence.join(' · ') : '';
+}
 function updatePreview(f) {
   if (f.route && f.route.value === 'DB') return previewDb(f);
+  if (!editingClaim() && f.route && f.route.value === 'RULE') return previewRule(f);
   const code = f.code.value, it = ITEM(code), amount = +f.amount.value || 0;
   const hr = isHour(code, f.variant.value);
   const date = f.date.value ? new Date(f.date.value + 'T00:00') : null;
@@ -2892,20 +2994,30 @@ FORMS.addClaim = (f) => {
   if (anyEvPending()) return toast('รอให้การอัปโหลดเอกสารเสร็จก่อน');
   // เส้นทางฐานข้อมูล: ตั้งค่าชนิด/หมวดจากรายการที่เลือก แล้วให้ส่วนที่เหลือทำงานเหมือนเดิม
   const route = editingClaim() ? 'RULE' : f.route.value;
-  let dbKey = null;
+  let dbKey = null, dbPlans = null, rulePlans = null;
+  if (route === 'RULE' && !editingClaim()) {
+    const r = rulePlan(f);
+    if (r.bad.length) return toast(r.bad[0]);
+    rulePlans = r.plans;
+  }
   if (route === 'DB') {
     const row = dbRowFromPick();
     if (!row) return toast('กรุณาเลือกรายการจากฐานข้อมูลที่สภาฯ รับรองแล้ว');
     if (!dbRowInPeriod(U.mid, row)) return toast('รายการนี้อยู่นอกช่วงถือใบอนุญาต ไม่สามารถเลือกได้');
-    const cat = row.cat1 > 0 && !(row.cat2 > 0) ? 'CAT1' : (row.cat2 > 0 && !(row.cat1 > 0) ? 'CAT2' : f.category.value);
-    const sub = RULES.resolveSubmission({ route: 'DB', dbKey: row.key, dbRows: approvedDbRows(), itemCode: f.code.value || '', variant: null, hours: +f.amount.value || 0, quantity: 1, category: cat });
-    if (sub.errors.length) return toast(sub.errors[0]);
+    const parts = dbParts(f, row);
+    if (!parts.length) return toast('กรุณาระบุหน่วยที่ขอในอย่างน้อยหนึ่งหมวด');
+    const bad = parts.find(p => p.err);
+    if (bad) return toast(bad.err);
+    for (const p of parts) {
+      const sub = RULES.resolveSubmission({ route: 'DB', dbKey: row.key, dbRows: approvedDbRows(), itemCode: f.code.value || '', variant: null, hours: +f.amount.value || 0, quantity: 1, category: p.cat, requestedPoints: p.pts });
+      if (sub.errors.length) return toast(sub.errors[0]);
+    }
+    dbPlans = parts.map(p => ({ category: p.cat, points: String(p.pts) }));
     dbKey = row.key;
     if (row.itemCode) {
       f.ctype.value = String(ITEM(row.itemCode).type); f.ctype.dispatchEvent(new Event('change'));
       f.code.value = row.itemCode; f.code.dispatchEvent(new Event('change'));
     }
-    f.category.value = sub.category; f.points.value = '';
     f.title.value = row.title; f.org.value = row.org;
   }
   const code = f.code.value, amount = +f.amount.value || 0, hr = isHour(code, f.variant.value);
@@ -2913,7 +3025,7 @@ FORMS.addClaim = (f) => {
   const files = flatEvFiles();
   if (!files.length && !(edit && (edit.files || []).length)) return toast('กรุณาแนบเอกสารอย่างน้อย 1 ไฟล์');
   if (f.dateTo.value && f.dateTo.value < f.date.value) return toast('วันที่สิ้นสุดต้องไม่ก่อนวันที่เริ่ม');
-  if (f.points.value !== '' && +f.points.value > previewClaim(U.mid, { itemCode: code, variant: f.variant.value, title: f.title.value, activityDate: new Date(f.date.value + 'T00:00'), category: f.category.value, hours: hr ? amount : 0, quantity: hr ? 1 : amount }).quote.max)
+  if (editingClaim() && f.points.value !== '' && +f.points.value > previewClaim(U.mid, { itemCode: code, variant: f.variant.value, title: f.title.value, activityDate: new Date(f.date.value + 'T00:00'), category: f.category.value, hours: hr ? amount : 0, quantity: hr ? 1 : amount }).quote.max)
     return toast('หน่วยที่ขอเกินที่คำนวณได้');
   if (!edit) {
     const blk = intakeBlock(U.mid);
@@ -2931,9 +3043,11 @@ FORMS.addClaim = (f) => {
       <div class="acts"><button class="btn primary" onclick="closeModal();go('mList')">ไปดูรายการกิจกรรม</button></div>`);
     return render();
   }
-  const c = addClaim(U.mid, input, files);
+  const plans = dbPlans || rulePlans || [{ category: f.category.value, points: f.points.value }];
+  const saved = plans.map(pl => addClaim(U.mid, { ...input, category: pl.category, points: pl.points }, files.map(x => ({ ...x }))));
+  const c = saved[0];
   U.ev = {};
-  openModal(`<h2>เพิ่มกิจกรรมแล้ว · ${c.id}</h2>
+  openModal(`<h2>เพิ่มกิจกรรมแล้ว · ${saved.map(x => x.id).join(' · ')}</h2>
     <p style="margin-top:8px">กรุณาเข้าสู่ระบบเป็นระยะเพื่อตรวจสอบผลการพิจารณาภายใน <b>1 เดือน</b> (นับจากวันที่กดเพิ่มกิจกรรม)</p>
     <div class="notice warn" style="margin-top:10px"><span class="ic">!</span><div>หากคณะกรรมการขอเอกสารเพิ่มเติม ต้องตอบกลับภายใน <b>14 วัน</b> มิฉะนั้นระบบจะไม่อนุมัติกิจกรรมนั้นโดยอัตโนมัติ</div></div>
     <div class="acts"><button class="btn ghost" data-cmd="close">ปิด</button><button class="btn primary" data-cmd="close" data-arg="" onclick="closeModal();go('mList')">ไปดูรายการกิจกรรม</button></div>`);
