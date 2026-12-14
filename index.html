@@ -1544,7 +1544,7 @@ function promotionCandidate(approved, threshold = 5) {
    ตั้งชื่อไฟล์ 00-access.js เพื่อให้โหลดก่อน 00-core.js (seed() ถูกเรียกระดับบนสุดตอนโหลด)
    ===================================================================== */
 const SUB_ROLE = { ADMIN: 'ADMIN', REVIEWER: 'REVIEWER' };
-const LOCKED_ADMIN_VIEWS = ['aAssign', 'aOrgs', 'aImports', 'aUsers', 'aAnn', 'aMail'];
+const LOCKED_ADMIN_VIEWS = ['aAssign', 'aAssigned', 'aOrgs', 'aImports', 'aUsers', 'aAnn', 'aMail'];
 const DEFAULT_REVIEWER_MENUS = ['rQueue', 'rCourses', 'rAssess', 'rMembers', 'rRevoke', 'rReport', 'pSearch'];
 
 function normalizeUser(u) {
@@ -1633,7 +1633,7 @@ function seed() {
     { id: 'U0', role: 'ADMIN', subRole: 'ADMIN', name: 'ผู้ดูแลระบบ', username: 'admin', email: 'admin.demo@example.com', active: true },
     { id: 'U1', role: 'ADMIN', subRole: 'REVIEWER', name: 'วรรณา ท.', username: 'wanna', email: 'wanna.demo@example.com', active: true, workload: 0 },
     { id: 'U2', role: 'ADMIN', subRole: 'REVIEWER', name: 'นิรันดร์ ก.', username: 'niran', email: 'niran.demo@example.com', active: true, workload: 0 },
-    { id: 'U3', role: 'ADMIN', subRole: 'REVIEWER', name: 'ปัณพร น.', username: 'panporn', email: 'panporn.demo@example.com', active: true, workload: 0 },
+    { id: 'U3', role: 'ADMIN', subRole: 'REVIEWER', academic: true, name: 'ปัณพร น.', username: 'panporn', email: 'panporn.demo@example.com', active: true, workload: 0 },
     { id: 'U4', role: 'ORG', name: 'เจ้าหน้าที่มูลนิธิฯ', username: 'org.cfd', orgId: 'O1', email: 'org.cfd.demo@example.com', active: true },
     { id: 'U5', role: 'ORG', name: 'เจ้าหน้าที่คณะฯ', username: 'org.tu', orgId: 'O2', email: 'org.tu.demo@example.com', active: true },
   ];
@@ -1663,6 +1663,9 @@ function seed() {
   if (dbUntyped) claims.push(C({ id: 'A-DB-02', memberId: 'M3', route: 'DB', dbKey: dbUntyped.key, org: dbUntyped.org, itemCode: '1.1.2', variant: null,
     title: dbUntyped.title, activityDate: D(2026,10,28), hours: 2, quantity: 1, requested: dbUntyped.cat1, status: 'SUBMITTED', category: 'CAT1',
     events: [{ at: D(2026,11,28), t: 'แนบไฟล์สำเร็จ' }] }));
+  // เดโม: กิจกรรมข้อ 2.1 และ 2.2 ที่รอ Assign นักวิชาการฯ (ยังไม่มีผู้ตรวจ)
+  claims.push(C({ id: 'A-AC-01', memberId: 'M1', itemCode: '2.1.2', variant: 'nat_first', title: 'บทความวิชาการ “แนวทางการดูแลผู้สูงอายุในชุมชน”', activityDate: D(2026,9,18), requested: 5, status: 'SUBMITTED', category: 'CAT2', events: [{ at: D(2026,11,30), t: 'แนบไฟล์สำเร็จ' }] }));
+  claims.push(C({ id: 'A-AC-02', memberId: 'M1', itemCode: '2.2', variant: 'full_book', title: 'ตำรา “การทำงานสังคมสงเคราะห์กับครอบครัว” (120 หน้า A4)', activityDate: D(2026,6,1), requested: 50, status: 'SUBMITTED', events: [{ at: D(2026,12,1), t: 'แนบไฟล์สำเร็จ' }] }));
   // เดโม: กิจกรรมจากรายการที่สภาฯ รับรองแล้ว ที่มีคะแนนสองหมวด (แยกเป็นสองรายการ ใช้เอกสารและแหล่งเดียวกัน) และรายการที่ขอเอกสารเพิ่ม
   const inM1 = r => r.date >= '2022-03-15' && r.date <= '2027-03-14';
   const twoRow = APPROVED_DB_SEED.find(r => r.itemCode && r.cat1 > 0 && r.cat2 > 0 && inM1(r));
@@ -1790,6 +1793,9 @@ const userById = (id) => S.users.find(u => u.id === id);
 const orgById = (id) => S.orgs.find(o => o.id === id);
 const memberByLicense = (no) => S.members.find(m => m.licenseNo === no.trim());
 const reviewers = () => S.users.filter(u => (u.role === 'REVIEWER' || u.role === 'ADMIN') && u.active);
+/** ผู้ตรวจที่เป็นนักวิชาการฯ: รับงานกิจกรรมข้อ 2.1 และ 2.2 ทุกรูปแบบ */
+const acadReviewers = () => reviewers().filter(u => u.academic);
+const isAcademicItem = (code) => /^2\.(1|2)(\.|$)/.test(code || '');
 const memberClaims = (mid) => S.claims.filter(c => c.memberId === mid);
 const license = (mid) => { const m = member(mid); return { issuedAt: m.issued, expiresAt: m.expires, membershipExpiresAt: m.memberExpires }; };
 const ITEM = (code) => RULES.CATALOG.find(i => i.code === code);
@@ -2299,10 +2305,10 @@ const NAV = {
     ['oCourses', 'กิจกรรมของหน่วยงาน', ''], ['oNew', 'ขอรับรองกิจกรรม', ''], ['oImports', 'นำเข้าคะแนน', ''], ['oReport', 'รายงาน', ''], ['pSearch', 'ค้นหากิจกรรมที่รับรอง', ''],
   ],
   ADMIN: [
-    ['aAssign', 'มอบหมายงาน (Assign)', ''],
-    ['rQueue', 'คิวพิจารณากิจกรรม', ''], ['rAssess', 'ประเมินหน่วยคะแนน (ศตน.2)', ''], ['rMembers', 'สมาชิก', ''],
+    ['aAssign', 'มอบหมายงาน (Assign)', ''], ['aAssigned', 'งานที่ Assign แล้ว', ''],
+    ['rQueue', 'คิวพิจารณากิจกรรม', ''], ['rAssess', 'ประเมินหน่วยคะแนน (ศตน.2)', ''], ['rCourses', 'หลักสูตรรอพิจารณา', ''], ['rMembers', 'สมาชิก', ''],
     ['aOrgs', 'หน่วยงาน', ''], ['aAnn', 'ประชาสัมพันธ์', ''], ['aUsers', 'เจ้าหน้าที่และสิทธิ์', ''], ['rReport', 'รายงาน', ''],
-    ['rCourses', 'หลักสูตรรอพิจารณา', ''], ['rRevoke', 'ยกเลิกคืนคะแนน', ''],
+    ['rRevoke', 'ยกเลิกคืนคะแนน', ''],
     ['aImports', 'ผลนำเข้าคะแนนหน่วยงาน', ''], ['aMail', 'กล่องอีเมล', ''], ['pSearch', 'ค้นหากิจกรรมที่รับรอง', ''],
   ],
 };
@@ -2503,7 +2509,7 @@ document.addEventListener('click', (e) => {
   const login_ = t.closest('[data-login]'); if (login_) return login(login_.dataset.login);
   const go_ = t.closest('[data-go]'); if (go_) { if (!U.role) return; return go(go_.dataset.go); }
   const dev = t.closest('button[data-dev]'); if (dev) return setDev(dev.dataset.dev);
-  const tab = t.closest('[data-tab]'); if (tab) { const [k, v] = tab.dataset.tab.split(':'); if (k === 'q') { U.tab = v; U.tabTouched = true; } if (k === 'a') U.aTab = v; if (k === 'lg') U.loginTab = v; render(); return; }
+  const tab = t.closest('[data-tab]'); if (tab) { const [k, v] = tab.dataset.tab.split(':'); if (k === 'q') { U.tab = v; U.tabTouched = true; } if (k === 'a') U.aTab = v; if (k === 'v') U.vTab = v; if (k === 'lg') U.loginTab = v; render(); return; }
   const pt = t.closest('[data-ptype]'); if (pt) { U.pubType = pt.dataset.ptype; render(); return; }
   const pd = t.closest('[data-pdeliv]'); if (pd) { U.pubDeliv = pd.dataset.pdeliv; render(); return; }
   const pc = t.closest('[data-pcat]'); if (pc) { U.pubCat = pc.dataset.pcat; render(); return; }
@@ -3919,7 +3925,7 @@ VIEWS.rQueue = () => {
   const all = S.claims;
   const groups = {
     MINE: (c) => c.assigneeId === U.uid,
-    WAIT: (c) => c.status === 'SUBMITTED' && !c.assigneeId,
+    WAIT: (c) => c.status === 'SUBMITTED' && !c.assigneeId && !isAcademicItem(c.itemCode),
     NEED: (c) => c.status === 'NEED_INFO',
     PENDING: (c) => ['SUBMITTED', 'IN_REVIEW', 'NEED_INFO'].includes(c.status),
     OK: (c) => c.status === 'APPROVED',
@@ -3931,7 +3937,7 @@ VIEWS.rQueue = () => {
   if (!tabsList.find(t => t[0] === U.tab)) U.tab = tabsList[0][0];
   /* แท็บเริ่มต้นข้ามแท็บที่ว่าง จนกว่าผู้ใช้จะเลือกแท็บเอง */
   if (!U.tabTouched && !(tabsList.find(t => t[0] === U.tab)[2] > 0)) { const first = tabsList.find(t => t[2] > 0); if (first) U.tab = first[0]; }
-  let list = all.filter(groups[U.tab]);
+  let list = flApply('queue', all.filter(groups[U.tab]).map(c => ({ item: c, code: c.id + ' · ' + c.itemCode, member: member(c.memberId).name, title: c.title, rev: c.assigneeId, status: c.status })));
   list = [...list].sort((a, b) => (b.unreadReviewer - a.unreadReviewer) || (b.activityDate - a.activityDate));
   const newN = all.filter(c => c.unreadReviewer && c.status !== 'APPROVED').length;
   const waitN = all.filter(groups.WAIT).length, needN = all.filter(groups.NEED).length, okN = all.filter(groups.OK).length;
@@ -3947,6 +3953,7 @@ VIEWS.rQueue = () => {
     <div class="card stat"><div class="n">${newN}</div><div class="l">ข้อความใหม่</div></div>
   </div>
   ${tabsHtml(tabsList, U.tab, 'q')}
+  ${flBar('queue', CLAIM_LABEL)}
   <div class="card">${claimTable(list)}</div>`;
 };
 CMDS.openClaim = (id) => { U.backTo = null; go('rClaim', id); };
@@ -4073,11 +4080,13 @@ FORMS.rReject = (f) => { reviewerReject(f.dataset.id, f.reason.value, U.uid); to
 
 /* ---------- Assign งาน (Admin) ---------- */
 VIEWS.aAssign = () => {
-  const T = ['ASSESS', 'COURSE'].includes(U.aTab) ? U.aTab : 'CLAIM';
-  const wait = S.claims.filter(c => c.status === 'SUBMITTED' && !c.assigneeId);
+  const T = ['ASSESS', 'COURSE', 'ACAD'].includes(U.aTab) ? U.aTab : 'CLAIM';
+  const waitAll = S.claims.filter(c => c.status === 'SUBMITTED' && !c.assigneeId);
+  const wait = waitAll.filter(c => !isAcademicItem(c.itemCode));
+  const waitAc = waitAll.filter(c => isAcademicItem(c.itemCode));
   const waitA = Object.keys(S.assess).filter(mid => S.assess[mid].status === 'SUBMITTED' && !S.assess[mid].assigneeId);
   const waitK = S.courses.filter(k => k.status === 'SUBMITTED' && !k.assigneeId);
-  const picked = Object.keys(U.qSel).filter(k => U.qSel[k] && (wait.some(c => c.id === k) || waitA.includes(k.replace(/^S-/, '')) || waitK.some(x => 'K-' + x.id === k)));
+  const picked = Object.keys(U.qSel).filter(k => U.qSel[k] && (wait.some(c => c.id === k) || waitAc.some(c => c.id === k) || waitA.includes(k.replace(/^S-/, '')) || waitK.some(x => 'K-' + x.id === k)));
   const courseTable = `<table><thead><tr><th></th><th>รหัส</th><th>หลักสูตร</th><th>หน่วยงาน</th><th>วันที่</th><th class="num">ชม.</th></tr></thead>
         <tbody>${waitK.map(k => { const key = 'K-' + k.id; return `<tr><td><input type="checkbox" data-pick="${key}" ${U.qSel[key] ? 'checked' : ''}></td><td class="code">${k.id}</td>
           <td>${esc(k.title)}<div class="tiny muted">${esc(itemFull(k.itemCode))}</div></td><td>${esc(orgById(k.orgId).name)}</td><td>${fmt(k.startDate)}</td><td class="num">${k.hours}</td></tr>`; }).join('') || '<tr><td colspan="6" class="muted">ไม่มีหลักสูตรรอ Assign</td></tr>'}</tbody></table>`;
@@ -4087,24 +4096,25 @@ VIEWS.aAssign = () => {
     return prev ? `<div class="tiny muted">ผู้ตรวจเดิมของสมาชิกรายนี้: ${esc(userById(prev.assigneeId)?.name || '')}</div>` : '';
   };
   const histBtn = (mid) => `<button type="button" class="hist-btn" data-cmd="memberHist" data-arg="${mid}">ดูกิจกรรมที่อนุมัติแล้ว</button>`;
-  const claimTable = `<table><thead><tr><th></th><th>รหัส</th><th>สมาชิก</th><th>กิจกรรม</th><th class="num">หน่วย</th><th class="num">คะแนนสะสม</th></tr></thead>
-        <tbody>${wait.map(c => `<tr><td><input type="checkbox" data-pick="${c.id}" ${U.qSel[c.id] ? 'checked' : ''}></td><td class="code">${c.id}</td>
+  const claimTable = (list) => `<table><thead><tr><th></th><th>รหัส</th><th>สมาชิก</th><th>กิจกรรม</th><th class="num">หน่วย</th><th class="num">คะแนนสะสม</th></tr></thead>
+        <tbody>${list.map(c => `<tr><td><input type="checkbox" data-pick="${c.id}" ${U.qSel[c.id] ? 'checked' : ''}></td><td class="code">${c.id}</td>
           <td>${esc(member(c.memberId).name)} ${histBtn(c.memberId)}${prevHint(c)}</td><td>${esc(c.title)}<div class="tiny muted">${esc(itemShort(c.itemCode))}</div></td>
           <td class="num">${c.requested}</td><td class="num">${cumTotal(c.memberId)}</td></tr>`).join('') || '<tr><td colspan="6" class="muted">ไม่มีรายการรอ Assign</td></tr>'}</tbody></table>`;
   const assessTable = `<table><thead><tr><th></th><th>สมาชิก</th><th>เลขใบอนุญาต</th><th class="num">หมวด 1</th><th class="num">หมวด 2</th><th>ยื่นเมื่อ</th></tr></thead>
         <tbody>${waitA.map(mid => { const ev = evalMember(mid), m = member(mid), key = 'S-' + mid; return `<tr><td><input type="checkbox" data-pick="${key}" ${U.qSel[key] ? 'checked' : ''}></td>
           <td>${esc(m.name)} ${histBtn(mid)}</td><td class="code">${esc(m.licenseNo)}</td><td class="num">${ev.approved.cat1}</td><td class="num">${ev.approved.cat2}</td><td>${fmt(S.assess[mid].at)}</td></tr>`; }).join('') || '<tr><td colspan="6" class="muted">ไม่มีคำขอ ศตน.2 รอ Assign</td></tr>'}</tbody></table>`;
-  const cnt = T === 'CLAIM' ? wait.length : T === 'ASSESS' ? waitA.length : waitK.length;
+  const cnt = T === 'CLAIM' ? wait.length : T === 'ACAD' ? waitAc.length : T === 'ASSESS' ? waitA.length : waitK.length;
+  const pool = T === 'ACAD' ? acadReviewers() : reviewers();
   return `<div class="page-head"><div><h1>Assign งานให้ผู้ตรวจ</h1><p>แยกเป็นรายกิจกรรม และ ศตน.2 · เลือกได้หลายรายการแล้วกด Assign ทีเดียว · ระบบบันทึกประวัติการ Assign ทุกครั้ง</p></div></div>
-  <div class="tabs"><button class="${T === 'CLAIM' ? 'on' : ''}" data-tab="a:CLAIM">รายกิจกรรม (${wait.length})</button><button class="${T === 'ASSESS' ? 'on' : ''}" data-tab="a:ASSESS">ศตน.2 (${waitA.length})</button><button class="${T === 'COURSE' ? 'on' : ''}" data-tab="a:COURSE">หลักสูตรจากหน่วยงาน (${waitK.length})</button></div>
+  <div class="tabs"><button class="${T === 'CLAIM' ? 'on' : ''}" data-tab="a:CLAIM">รายกิจกรรม (${wait.length})</button><button class="${T === 'ASSESS' ? 'on' : ''}" data-tab="a:ASSESS">ศตน.2 (${waitA.length})</button><button class="${T === 'COURSE' ? 'on' : ''}" data-tab="a:COURSE">หลักสูตรจากหน่วยงาน (${waitK.length})</button><button class="${T === 'ACAD' ? 'on' : ''}" data-tab="a:ACAD">รอ Assign นักวิชาการฯ (${waitAc.length})</button></div>
   <div class="grid g-side">
     <div class="card">
-      <div class="spread" style="margin-bottom:8px"><h2>รอ Assign (${cnt})</h2><label class="small"><input type="checkbox" id="selAll"> เลือกทั้งหมด</label></div>
+      <div class="spread" style="margin-bottom:8px"><h2>${T === 'ACAD' ? 'รอ Assign นักวิชาการฯ' : 'รอ Assign'} (${cnt})</h2><label class="small"><input type="checkbox" id="selAll"> เลือกทั้งหมด</label></div>
       <form data-form="bulkAssign" data-kind="${T}">
-        <div style="overflow:auto">${T === 'CLAIM' ? claimTable : T === 'ASSESS' ? assessTable : courseTable}</div>
+        <div style="overflow:auto">${T === 'CLAIM' ? claimTable(wait) : T === 'ACAD' ? claimTable(waitAc) : T === 'ASSESS' ? assessTable : courseTable}</div>
         <div class="row" style="margin-top:12px"><span class="muted small">เลือกแล้ว ${picked.length} รายการ</span><span class="grow"></span>
-          <select name="rev" style="max-width:280px">${reviewers().map(u => `<option value="${u.id}">${esc(u.name)} · งานค้าง ${openCount(u.id)}</option>`).join('')}</select>
-          <button class="btn primary" type="submit" ${picked.length ? '' : 'disabled'}>Assign ${picked.length} รายการ</button></div>
+          <select name="rev" style="max-width:280px">${pool.map(u => `<option value="${u.id}">${esc(u.name)} · งานค้าง ${openCount(u.id)}</option>`).join('')}</select>
+          <button class="btn primary" type="submit" ${picked.length && pool.length ? '' : 'disabled'}>Assign ${picked.length} รายการ</button></div>
       </form>
     </div>
     <div class="card"><h3>ภาระงานผู้ตรวจ</h3><table style="margin-top:6px"><thead><tr><th>ผู้ตรวจ</th><th class="num">ค้าง</th><th class="num">อนุมัติแล้ว</th></tr></thead><tbody>${loads}</tbody></table>
@@ -4127,7 +4137,10 @@ FORMS.bulkAssign = (f) => {
   const ids = all.filter(k => !k.startsWith('S-') && !k.startsWith('K-')), mids = all.filter(k => k.startsWith('S-')).map(k => k.slice(2));
   const kids = all.filter(k => k.startsWith('K-')).map(k => k.slice(2));
   if (kids.length) assignCourses(kids, f.rev.value, U.uid);
-  if (ids.length) assignClaims(ids, f.rev.value, U.uid);
+  if (ids.length) {
+    if (f.dataset.kind === 'ACAD' && !acadReviewers().some(u => u.id === f.rev.value)) return toast('ผู้รับงานต้องเป็นนักวิชาการฯ');
+    assignClaims(ids, f.rev.value, U.uid);
+  }
   if (mids.length) assignAssess(mids, f.rev.value, U.uid);
   U.qSel = {};
   toast(`Assign ${all.length} รายการแล้ว`); render();
@@ -4137,11 +4150,12 @@ FORMS.bulkAssign = (f) => {
 VIEWS.rCourses = () => {
   const F = U.tab;
   const g = { WAIT: k => k.status === 'SUBMITTED' || k.status === 'NEED_INFO', OK: k => k.status === 'APPROVED', NO: k => k.status === 'REJECTED' };
-  const list = S.courses.filter(g[F] || (() => true)).sort((a, b) => (b.createdAt - a.createdAt));
+  const list = flApply('courses', S.courses.filter(g[F] || (() => true)).sort((a, b) => (b.createdAt - a.createdAt)).map(k => ({ item: k, code: k.id, member: orgById(k.orgId).name, title: k.title, rev: k.assigneeId, status: k.status })));
   const tabsList = [['WAIT', 'รอพิจารณา', S.courses.filter(g.WAIT).length], ['OK', 'อนุมัติแล้ว', S.courses.filter(g.OK).length], ['NO', 'ไม่อนุมัติ', S.courses.filter(g.NO).length]];
   if (!tabsList.find(t => t[0] === F)) U.tab = 'WAIT';
   return `<div class="page-head"><div><h1>หลักสูตรขอรับรองจากหน่วยงาน</h1><p>อนุมัติแล้วระบบนำเข้าคะแนนให้วิทยากร ผู้จัด และผู้เข้าร่วมที่มีเลขใบอนุญาตตรงกับระบบอัตโนมัติ</p></div><button class="btn" data-cmd="xlsxCourses">Excel กิจกรรมหน่วยการศึกษาต่อเนื่อง</button></div>
   ${tabsHtml(tabsList, U.tab, 'q')}
+  ${flBar('courses', COURSE_LABEL, 'ชื่อหน่วยงาน')}
   <div class="card" style="overflow:auto"><table><thead><tr><th>รหัส</th><th>หลักสูตร</th><th>หน่วยงาน</th><th>วันที่</th><th class="num">ชม.</th><th class="num">วิทยากร/ผู้จัด</th><th>ผู้รับผิดชอบ</th><th>สถานะ</th></tr></thead>
   <tbody>${list.map(k => `<tr class="rowlink" data-cmd="openCourse" data-arg="${k.id}"><td class="code">${k.id}</td><td>${esc(k.title)}</td><td>${esc(orgById(k.orgId).name)}</td><td>${fmt(k.startDate)}</td><td class="num">${k.hours}</td><td class="num">${k.speakers.length + k.organizers.length}</td><td>${esc(k.assigneeId ? (userById(k.assigneeId)?.name || '-') : 'ยังไม่ได้ Assign')}</td><td>${courseChip(k.status)}</td></tr>`).join('') || '<tr><td colspan="8" class="muted">ไม่มีรายการ</td></tr>'}</tbody></table></div>`;
 };
@@ -4218,10 +4232,11 @@ VIEWS.rAssess = () => {
   const members = S.members.filter(m => S.assess[m.id]);
   const grp = { WAIT: m => ['SUBMITTED', 'NEED_INFO', 'MEETING', 'ANNOUNCED', 'RENEW_REQ', 'AWAIT_PAY'].includes(S.assess[m.id].status), PASSED: m => S.assess[m.id].status === 'PASSED', REJECTED: m => S.assess[m.id].status === 'REJECTED' };
   const key = grp[F] ? F : 'WAIT';
-  const list = members.filter(grp[key]).filter(m => renewMatch(m.id));
+  const list = flApply('assess', members.filter(grp[key]).filter(m => renewMatch(m.id)).map(m => ({ item: m, code: m.licenseNo || '', member: m.name, title: 'ศตน.2', rev: S.assess[m.id].assigneeId, status: S.assess[m.id].status })));
   return `<div class="page-head"><div><h1>ขอประเมินหน่วยคะแนน (ศตน.2)</h1><p>คณะอนุกรรมการ ศตน.2 พิจารณาและรับรองผล</p></div><button class="btn" data-cmd="xlsxApplicants">Excel รายชื่อผู้ยื่น ศตน.2</button></div>
   <div class="card" style="margin-bottom:12px;max-width:320px">${renewFilterHtml()}</div>
   ${tabsHtml([['WAIT', 'กลุ่มรอการอนุมัติ', members.filter(grp.WAIT).length], ['PASSED', 'ประเมินหน่วยคะแนนแล้ว', members.filter(grp.PASSED).length], ['REJECTED', 'ไม่ผ่านการประเมิน', members.filter(grp.REJECTED).length]], key, 'q')}
+  ${flBar('assess', ASSESS_LABEL)}
   <div class="card" style="overflow:auto"><table><thead><tr><th>สมาชิก</th><th>เลขใบอนุญาต</th><th class="num">หมวด 1</th><th class="num">หมวด 2</th><th class="num">รวม</th><th>ยื่นเมื่อ</th><th>สถานะ</th></tr></thead>
   <tbody>${list.map(m => { const ev = evalMember(m.id), a = S.assess[m.id];
     return `<tr class="rowlink" data-cmd="openAssess" data-arg="${m.id}"><td>${esc(m.name)}</td><td class="code">${esc(m.licenseNo)}</td><td class="num">${ev.approved.cat1}</td><td class="num">${ev.approved.cat2}</td><td class="num"><b>${ev.approved.total}</b></td><td>${a.at ? fmt(a.at) : '-'}</td><td>${assessChip(a.status)}</td></tr>`; }).join('') || '<tr><td colspan="7" class="muted">ไม่มีรายการ</td></tr>'}</tbody></table></div>`;
@@ -4459,7 +4474,7 @@ VIEWS.aUsers = () => `<div class="page-head"><div><h1>ผู้ตรวจแ�
     <div class="card"><table><thead><tr><th>ชื่อ</th><th>บทบาท</th><th>อีเมล</th><th class="num">ค้าง</th><th>สถานะ</th><th></th></tr></thead>
       <tbody>${S.users.filter(u => u.role === 'REVIEWER' || u.role === 'ADMIN').map(u => `<tr><td>${esc(u.name)}</td><td>${u.role === 'ADMIN' ? SUB_LABEL[u.subRole || 'ADMIN'] : ROLE_LABEL[u.role]}</td><td class="tiny">${esc(u.email)}</td><td class="num">${openCount(u.id)}</td>
         <td>${u.active ? '<span class="st ok">ใช้งาน</span>' : '<span class="st gray">ระงับ</span>'}</td>
-        <td><button class="btn sm" data-cmd="perm" data-arg="${u.id}">สิทธิ์เมนู</button> <button class="btn sm" data-cmd="toggleUser" data-arg="${u.id}">${u.active ? 'ระงับ' : 'เปิดใช้'}</button></td></tr>`).join('')}</tbody></table>
+        <td><button class="btn sm" data-cmd="perm" data-arg="${u.id}">สิทธิ์เมนู</button> <button class="btn sm" data-cmd="toggleUser" data-arg="${u.id}">${u.active ? 'ระงับ' : 'เปิดใช้'}</button>${u.role === 'ADMIN' && u.subRole === 'REVIEWER' ? ` <button class="btn sm" data-cmd="toggleAcademic" data-arg="${u.id}">${u.academic ? 'เป็นนักวิชาการฯ ✓' : 'ตั้งเป็นนักวิชาการฯ'}</button>` : ''}</td></tr>`).join('')}</tbody></table>
       <h3 style="margin:16px 0 4px">เมนูของผู้ตรวจ (ใช้ร่วมกันทุกคน)</h3>
       <p class="muted tiny" style="margin:0 0 8px">เมนูที่ไม่ได้ติ๊กจะไม่แสดงให้ผู้ตรวจทุกคน ส่วนเมนูผู้ดูแลระบบล็อกไว้ ตั้งให้ผู้ตรวจเห็นไม่ได้ · สิทธิ์รายคนด้านบนยังใช้ซ้อนได้</p>
       <div class="permgrid">${NAV.ADMIN.filter(([id]) => !LOCKED_ADMIN_VIEWS.includes(id)).map(([id, t]) => `<label class="small"><input type="checkbox" data-rmenu="${id}" ${S.reviewerMenus.includes(id) ? 'checked' : ''}> ${esc(t)}</label>`).join('')}</div>
@@ -4482,6 +4497,22 @@ CMDS.toggleReviewerMenu = (id) => {
 };
 CMDS.resetReviewerMenus = () => { S.reviewerMenus = DEFAULT_REVIEWER_MENUS.slice(); toast('คืนค่าเมนูผู้ตรวจเป็นค่าเริ่มต้นแล้ว'); render(); };
 CMDS.loginTab = (t) => { U.role = null; U.loginTab = t; render(); };
+CMDS.toggleAcademic = (id) => {
+  const u = userById(id);
+  const on = !u.academic;
+  openModal(`<h2>${on ? 'ตั้งเป็นนักวิชาการฯ' : 'ยกเลิกสถานะนักวิชาการฯ'}</h2>
+    <p style="margin-top:8px">${on
+      ? `ต้องการตั้ง <b>${esc(u.name)}</b> เป็นนักวิชาการฯ หรือไม่ ผู้ตรวจท่านนี้จะรับงานกิจกรรมข้อ 2.1 และ 2.2 ได้`
+      : `ต้องการยกเลิกสถานะนักวิชาการฯ ของ <b>${esc(u.name)}</b> หรือไม่ ผู้ตรวจท่านนี้จะไม่รับงานกิจกรรมข้อ 2.1 และ 2.2 ที่ Assign ใหม่`}</p>
+    <div class="acts"><button class="btn ghost" data-cmd="close">ยกเลิก</button><button class="btn primary" data-cmd="doAcademic" data-arg="${u.id}">บันทึก</button></div>`);
+};
+CMDS.doAcademic = (id) => {
+  const u = userById(id);
+  u.academic = !u.academic;
+  closeModal();
+  toast(u.academic ? 'ตั้งเป็นนักวิชาการฯ แล้ว' : 'ยกเลิกสถานะนักวิชาการฯ แล้ว');
+  render();
+};
 CMDS.toggleUser = (id) => { const u = userById(id); u.active = !u.active; toast(u.active ? 'เปิดใช้งานแล้ว' : 'ระงับการใช้งานแล้ว'); render(); };
 CMDS.perm = (id) => {
   const u = userById(id);
@@ -4504,15 +4535,52 @@ FORMS.addStaff = (f) => {
 };
 
 /* ---------- ผลนำเข้าคะแนนของหน่วยงาน (ผู้ดูแลเห็นทั้งหมด ใช้ตอบสมาชิกได้) ---------- */
-VIEWS.aImports = () => `<div class="page-head"><div><h1>ผลนำเข้าคะแนนของหน่วยงาน</h1><p>ดูรายชื่อที่หน่วยงานนำเข้าแล้ว เพื่อตอบข้อสอบถามจากสมาชิก</p></div><button class="btn" data-cmd="xlsxImports">Excel ประวัตินำเข้าคะแนน</button></div>
-  <div class="card"><table><thead><tr><th>รหัสการนำเข้า</th><th>หน่วยงาน</th><th>หลักสูตร</th><th class="num">จำนวนราย</th><th>สถานะ</th><th>วันที่</th></tr></thead>
-  <tbody>${S.imports.map(i => `<tr class="rowlink" data-cmd="openImport" data-arg="${i.id}"><td class="code">${esc(i.id)}</td><td>${esc(orgById(i.orgId)?.name || '-')}</td><td>${esc((S.courses.find(k => k.id === i.courseId) || {}).title || '-')}</td><td class="num">${i.count}</td><td>${i.status === 'FINISHED' ? '<span class="st ok">Finish</span>' : '<span class="st gray">ร่าง</span>'}</td><td>${fmt(i.createdAt)}</td></tr>`).join('') || '<tr><td colspan="6" class="muted">ยังไม่มีการนำเข้า</td></tr>'}</tbody></table>
-  ${U.open && S.imports.some(i => i.id === U.open) ? importDetail(S.imports.find(i => i.id === U.open)) : ''}</div>`;
 function importDetail(i) {
   return `<h3 style="margin:14px 0 6px">รายชื่อใน ${esc(i.id)}</h3><table><thead><tr><th>ชื่อ-นามสกุล</th><th>เลขใบอนุญาต</th><th>ผลการนำเข้า</th></tr></thead><tbody>
-    ${(i.rows || []).map(r => { const mm = r.mid ? member(r.mid) : null; return `<tr><td>${esc(mm ? mm.name : 'ไม่พบในระบบ')}</td><td class="code">${esc(mm ? mm.licenseNo : '-')}</td><td>${esc(r.result)}</td></tr>`; }).join('') || '<tr><td colspan="3" class="muted">ไม่มีรายการ</td></tr>'}</tbody></table>`;
+    ${(i.rows || []).map(r => { const mm = r.mid ? member(r.mid) : null; return `<tr><td>${esc(mm ? mm.name : 'ไม่พบในระบบ')}</td><td class="code">${esc(mm ? mm.licenseNo : '-')}</td><td>${esc(r.result)}</td></tr>`; }).join('') || '<tr><td colspan="3" class="muted">ไม่มีรายชื่อ</td></tr>'}</tbody></table>`;
 }
-CMDS.openImport = (id) => { U.open = U.open === id ? null : id; render(); };
+/** แถวรายชื่อในการนำเข้า: [ชื่อ-นามสกุล, เลขใบอนุญาต, ผลการนำเข้า] */
+function importRows(i) {
+  return (i.rows || []).map(r => { const mm = r.mid ? member(r.mid) : null; return [mm ? mm.name : 'ไม่พบในระบบ', mm ? mm.licenseNo : '-', r.result]; });
+}
+function impCourseTitle(i) { return (S.courses.find(k => k.id === i.courseId) || {}).title || '-'; }
+function impFiltered() {
+  const F = flState('imports');
+  return S.imports.filter(i => (!F.from || isoDay(i.createdAt) >= F.from) && (!F.to || isoDay(i.createdAt) <= F.to)
+    && (!F.org || (orgById(i.orgId)?.name || '').toLowerCase().includes(F.org.trim().toLowerCase()))
+    && (!F.course || impCourseTitle(i).toLowerCase().includes(F.course.trim().toLowerCase())));
+}
+VIEWS.aImports = () => {
+  const F = flState('imports');
+  const rows = impFiltered().map(i => `<tr class="rowlink" data-cmd="openImport" data-arg="${i.id}"><td class="code">${esc(i.id)}</td><td>${esc(orgById(i.orgId)?.name || '-')}</td><td>${esc(impCourseTitle(i))}</td><td class="num">${i.count}</td><td>${i.status === 'FINISHED' ? '<span class="st ok">Finish</span>' : '<span class="st gray">ร่าง</span>'}</td><td>${fmt(i.createdAt)}</td></tr>`).join('');
+  return `<div class="page-head"><div><h1>ผลนำเข้าคะแนนของหน่วยงาน</h1><p>ดูรายชื่อที่หน่วยงานนำเข้าแล้ว เพื่อตอบข้อสอบถามจากสมาชิก · กดแถวเพื่อดูรายชื่อและส่งออกไฟล์</p></div></div>
+  <div class="card" style="margin-bottom:12px"><div class="grid" style="grid-template-columns:repeat(auto-fit,minmax(170px,1fr))">
+    <div class="field"><label>วันที่ตั้งแต่</label><input type="date" data-fl="imports:from" value="${esc(F.from || '')}"></div>
+    <div class="field"><label>ถึงวันที่</label><input type="date" data-fl="imports:to" value="${esc(F.to || '')}"></div>
+    <div class="field"><label>หน่วยงาน</label><input type="text" data-fl="imports:org" value="${esc(F.org || '')}" placeholder="พิมพ์ชื่อหน่วยงาน"></div>
+    <div class="field"><label>หลักสูตร</label><input type="text" data-fl="imports:course" value="${esc(F.course || '')}" placeholder="พิมพ์ชื่อหลักสูตร"></div>
+  </div></div>
+  <div class="card"><table><thead><tr><th>รหัสการนำเข้า</th><th>หน่วยงาน</th><th>หลักสูตร</th><th class="num">จำนวนราย</th><th>สถานะ</th><th>วันที่</th></tr></thead>
+  <tbody>${rows || '<tr><td colspan="6" class="muted">ไม่พบการนำเข้าที่ตรงกับตัวกรอง</td></tr>'}</tbody></table></div>`;
+};
+CMDS.openImport = (id) => {
+  const i = S.imports.find(x => x.id === id);
+  if (!i) return;
+  const body = importRows(i).map(r => `<tr><td>${esc(r[0])}</td><td class="code">${esc(r[1])}</td><td>${esc(r[2])}</td></tr>`).join('');
+  openModal(`<h2>รายชื่อใน ${esc(i.id)}</h2>
+    <p class="muted small" style="margin-top:4px">${esc(orgById(i.orgId)?.name || '-')} · ${esc(impCourseTitle(i))}</p>
+    <div style="overflow:auto;max-height:50vh;margin-top:10px"><table><thead><tr><th>ชื่อ-นามสกุล</th><th>เลขใบอนุญาต</th><th>ผลการนำเข้า</th></tr></thead>
+    <tbody>${body || '<tr><td colspan="3" class="muted">ไม่มีรายชื่อ</td></tr>'}</tbody></table></div>
+    <div class="acts"><button class="btn ghost" data-cmd="close">ปิด</button><button class="btn" data-cmd="exportImportCsv" data-arg="${i.id}">ส่งออก CSV</button><button class="btn primary" data-cmd="exportImportXlsx" data-arg="${i.id}">ส่งออก Excel (.xlsx)</button></div>`);
+};
+CMDS.exportImportCsv = (id) => {
+  const i = S.imports.find(x => x.id === id); if (!i) return;
+  downloadCsv(`รายชื่อใน ${i.id}.csv`, [['ชื่อ-นามสกุล', 'เลขใบอนุญาต', 'ผลการนำเข้า'], ...importRows(i)]);
+};
+CMDS.exportImportXlsx = (id) => {
+  const i = S.imports.find(x => x.id === id); if (!i) return;
+  downloadXlsx(`รายชื่อใน ${i.id}.xlsx`, 'รายชื่อนำเข้า', [['ชื่อ-นามสกุล', 'เลขใบอนุญาต', 'ผลการนำเข้า'], ...importRows(i)]);
+};
 
 /* ---------- ประกาศ (Admin) ---------- */
 VIEWS.aAnn = () => `<div class="page-head"><div><h1>ประกาศ</h1><p>ประกาศที่แสดงบนหน้าสาธารณะและหน้าสมาชิก</p></div></div>
@@ -4537,9 +4605,10 @@ CMDS.editCourse = (id) => go('rCourseEdit', id);
 VIEWS.rRevoke = () => {
   const mine = S.claims.filter(c => c.status === 'APPROVED' && (isAdmin() || c.assigneeId === U.uid));
   const q = (U.qText || '').trim();
-  const list = mine.filter(c => !q || [c.id, c.title, member(c.memberId).name, member(c.memberId).licenseNo].some(x => String(x).includes(q)))
-    .sort((a, b) => b.activityDate - a.activityDate);
+  const list = flApply('revoke', mine.filter(c => !q || [c.id, c.title, member(c.memberId).name, member(c.memberId).licenseNo].some(x => String(x).includes(q)))
+    .sort((a, b) => b.activityDate - a.activityDate).map(c => ({ item: c, code: c.id, member: member(c.memberId).name, title: c.title, rev: c.assigneeId, status: c.status })));
   return `<div class="page-head"><div><h1>ยกเลิกคืนคะแนน</h1><p>ปรับหรือยกเลิกคะแนนที่อนุมัติแล้ว ระบบบันทึกประวัติทุกครั้ง (ค่าเดิม → ค่าใหม่ เหตุผล ผู้แก้ไข)</p></div></div>
+  ${flBar('revoke', null)}
   <div class="card"><div class="field"><label>ค้นหาด้วยรหัส ชื่อกิจกรรม ชื่อสมาชิก หรือเลขใบอนุญาต</label><input type="search" value="${esc(q)}" data-search="qText" placeholder="เช่น A-001 หรือ 1287"></div>
     <table style="margin-top:8px"><thead><tr><th>รหัส</th><th>สมาชิก</th><th>กิจกรรม</th><th class="num">หน่วยที่อนุมัติ</th><th>ประวัติการแก้ไข</th></tr></thead>
     <tbody>${list.map(c => `<tr class="rowlink" data-cmd="openRevoke" data-arg="${c.id}"><td class="code">${c.id}</td><td>${esc(member(c.memberId).name)}</td><td>${esc(c.title)}</td><td class="num"><b>${c.approved}</b></td><td class="small">${(c.revokes || []).length ? c.revokes.length + ' ครั้ง' : '-'}</td></tr>`).join('') || '<tr><td colspan="5" class="muted">ไม่มีรายการ</td></tr>'}</tbody></table></div>
@@ -4565,6 +4634,75 @@ FORMS.revoke = (f) => {
   toast('บันทึกการปรับคะแนนแล้ว'); render();
 };
 CMDS.openRevoke = (id) => { U.open = U.open === id ? null : id; render(); };
+
+/* ---------- ตัวกรองมาตรฐาน: รหัส · ชื่อสมาชิก · ชื่อกิจกรรม · ผู้รับผิดชอบ · สถานะ (ใช้ร่วมกันทุกหน้ารายการ) ---------- */
+function flState(scope) { U.fl = U.fl || {}; U.fl[scope] = U.fl[scope] || { code: '', member: '', title: '', rev: '', status: '' }; return U.fl[scope]; }
+/** แถบตัวกรอง: statusLabels = ป้ายสถานะของหน้านั้น (ไม่ส่งมาก็ไม่มีตัวกรองสถานะ) */
+function flBar(scope, statusLabels, memberLabel = 'ชื่อสมาชิก') {
+  const F = flState(scope);
+  if (F.status && (!statusLabels || !(F.status in statusLabels))) F.status = '';
+  const revOpts = reviewers().map(u => `<option value="${u.id}" ${F.rev === u.id ? 'selected' : ''}>${esc(u.name)}</option>`).join('');
+  const stOpts = statusLabels ? `<option value="">ทั้งหมด</option>${Object.keys(statusLabels).map(k => `<option value="${k}" ${F.status === k ? 'selected' : ''}>${esc(statusLabels[k])}</option>`).join('')}` : '';
+  const txt = (k, label, ph) => `<div class="field"><label>${label}</label><input type="text" data-fl="${scope}:${k}" value="${esc(F[k])}" placeholder="${ph || ''}"></div>`;
+  return `<div class="card" style="margin-bottom:12px"><div class="grid" style="grid-template-columns:repeat(auto-fit,minmax(170px,1fr))">
+    ${txt('code', 'รหัส', 'เช่น A-001, 1.1.3')}${txt('member', memberLabel)}${txt('title', 'ชื่อกิจกรรม')}
+    <div class="field"><label>ผู้รับผิดชอบ</label><select data-fl="${scope}:rev"><option value="">ทั้งหมด</option>${revOpts}</select></div>
+    ${statusLabels ? `<div class="field"><label>สถานะ</label><select data-fl="${scope}:status">${stOpts}</select></div>` : ''}
+  </div></div>`;
+}
+/** rows: [{ item, code, member, title, rev, status }] คืนค่าเฉพาะ item ที่ผ่านตัวกรอง */
+function flApply(scope, rows) {
+  const F = flState(scope), low = (v) => (v || '').trim().toLowerCase();
+  const fc = low(F.code), fm = low(F.member), ft = low(F.title);
+  return rows.filter(r => (!fc || String(r.code).toLowerCase().includes(fc)) && (!fm || String(r.member).toLowerCase().includes(fm))
+    && (!ft || String(r.title).toLowerCase().includes(ft)) && (!F.rev || r.rev === F.rev) && (!F.status || r.status === F.status)).map(r => r.item);
+}
+function flOnChange(e) {
+  const el = e.target;
+  if (!el.dataset || !el.dataset.fl) return;
+  if (e.type === 'change' && el.tagName !== 'SELECT' && el.type !== 'date') return;   // ช่องข้อความอัปเดตตอนพิมพ์แล้ว
+  const [scope, key] = el.dataset.fl.split(':');
+  flState(scope)[key] = el.value;
+  const pos = el.selectionStart, id = el.dataset.fl;
+  render();
+  if (el.tagName === 'INPUT') { const again = document.querySelector(`[data-fl="${id}"]`); if (again) { again.focus(); try { again.setSelectionRange(pos, pos); } catch (_) {} } }
+}
+document.addEventListener('input', flOnChange);
+document.addEventListener('change', flOnChange);
+
+/* ---------- งานที่ Assign แล้ว: ผู้ดูแลระบบดูรายละเอียดได้เหมือนผู้ตรวจที่รับงาน ---------- */
+const ASSIGNED_TABS = [['CLAIM', 'รายกิจกรรม'], ['ACAD', 'นักวิชาการฯ'], ['ASSESS', 'ศตน.2'], ['COURSE', 'หลักสูตร']];
+/** ป้ายสถานะตามแท็บ: กิจกรรมใช้สถานะของกิจกรรม ศตน.2 ใช้สถานะของ ศตน.2 หลักสูตรใช้สถานะของหลักสูตร */
+const assignedStatusLabels = (tab) => tab === 'ASSESS' ? ASSESS_LABEL : tab === 'COURSE' ? COURSE_LABEL : CLAIM_LABEL;
+function assignedRows(tab) {
+  if (tab === 'ASSESS') return Object.keys(S.assess).filter(mid => S.assess[mid].assigneeId && member(mid)).map(mid => {
+    const m = member(mid), a = S.assess[mid];
+    return { code: m.licenseNo || m.memberNo, member: m.name, title: 'ขอประเมินหน่วยคะแนน (ศตน.2)', reviewerId: a.assigneeId,
+      status: assessChip(a.status), statusKey: a.status, open: `data-cmd="openAssess" data-arg="${mid}"` };
+  });
+  if (tab === 'COURSE') return S.courses.filter(k => k.assigneeId).map(k => ({ code: k.id, member: orgById(k.orgId).name, title: k.title,
+    reviewerId: k.assigneeId, status: courseChip(k.status), statusKey: k.status, open: `data-cmd="openCourse" data-arg="${k.id}"` }));
+  const acad = tab === 'ACAD';
+  return S.claims.filter(c => c.assigneeId && isAcademicItem(c.itemCode) === acad).map(c => ({ code: c.id + ' · ' + c.itemCode,
+    member: member(c.memberId).name, title: c.title, reviewerId: c.assigneeId, status: claimChip(c.status), statusKey: c.status, open: `data-cmd="openClaimFrom" data-arg="${c.id}"` }));
+}
+function assignedFiltered(tab) {
+  return flApply('aAssigned', assignedRows(tab).map(r => ({ item: r, code: r.code, member: r.member, title: r.title, rev: r.reviewerId, status: r.statusKey })));
+}
+function assignedBody() {
+  const rows = assignedFiltered(U.vTab || 'CLAIM').map(r => `<tr class="rowlink" ${r.open}><td class="code">${esc(r.code)}</td><td>${esc(r.member)}</td>
+    <td>${esc(r.title)}</td><td>${esc(userById(r.reviewerId)?.name || '-')}</td><td>${r.status}</td></tr>`).join('');
+  return `<table><thead><tr><th>รหัส</th><th>สมาชิก / หน่วยงาน</th><th>กิจกรรม</th><th>ผู้รับผิดชอบ</th><th>สถานะ</th></tr></thead>
+    <tbody>${rows || '<tr><td colspan="5" class="muted">ไม่พบรายการที่ตรงกับตัวกรอง</td></tr>'}</tbody></table>`;
+}
+VIEWS.aAssigned = () => {
+  const tab = ASSIGNED_TABS.some(t => t[0] === U.vTab) ? U.vTab : 'CLAIM';
+  U.vTab = tab;
+  return `<div class="page-head"><div><h1>งานที่ Assign แล้ว</h1><p>ดูรายละเอียดงานที่มอบหมายให้ผู้ตรวจแล้ว เหมือนผู้ตรวจผู้รับผิดชอบ · กรองได้ตามรหัส ชื่อสมาชิก ชื่อกิจกรรม ผู้รับผิดชอบ และสถานะ</p></div></div>
+  <div class="tabs">${ASSIGNED_TABS.map(([k, l]) => `<button class="${tab === k ? 'on' : ''}" data-tab="v:${k}">${l} (${assignedRows(k).length})</button>`).join('')}</div>
+  ${flBar('aAssigned', assignedStatusLabels(tab))}
+  <div class="card"><div id="assignedBody" style="overflow:auto">${assignedBody()}</div></div>`;
+};
 
 
 /* ---- 50-public.js ---- */
